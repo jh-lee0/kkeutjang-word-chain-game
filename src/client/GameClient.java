@@ -171,10 +171,10 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         itemButtonsPanel.setOpaque(false);
         for (int i = 0; i < ITEM_TYPES.length; i++) {
             String type = ITEM_TYPES[i];
-            Theme.RoundButton b = Theme.button(Art.itemName(type), Theme.NEUTRAL);
+            Theme.RoundButton b = Theme.button(Items.name(type), Theme.NEUTRAL);
             b.setIcon(Images.icon(type.toLowerCase(), 2));
             b.setIconTextGap(4);
-            b.setToolTipText(Art.itemDescription(type));
+            b.setToolTipText(Items.description(type));
             b.setPreferredSize(new Dimension(138, 40));
             b.addActionListener(e -> onItemButton(type));
             itemButtons[i] = b;
@@ -399,7 +399,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         String[] f = body.split("\\|");
         if (f.length < 2) return;
         if (f[0].equals(username)) itemUsed = true;
-        board.popup(f[0], Art.itemName(f[1]), Theme.ACCENT);
+        board.popup(f[0], Items.name(f[1]), Theme.ACCENT);
         if (f[1].equals(Protocol.ITEM_HALVE) && !currentTurn.isEmpty()) {
             board.popup(currentTurn, "시간 절반!", Theme.DANGER);
         }
@@ -442,9 +442,9 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             b.setEnabled(gameRunning ? selected && !itemUsed && alive : true);
         }
 
-        if (!gameRunning) lblItemInfo.setText("게임 전 아이템 선택: " + Art.itemName(myItem));
+        if (!gameRunning) lblItemInfo.setText("게임 전 아이템 선택: " + Items.name(myItem));
         else if (itemUsed) lblItemInfo.setText("이번 판의 아이템을 이미 사용했습니다.");
-        else lblItemInfo.setText("눌러서 사용: " + Art.itemDescription(myItem));
+        else lblItemInfo.setText("눌러서 사용: " + Items.description(myItem));
     }
 
     private void setStatus(String text, Color color) {

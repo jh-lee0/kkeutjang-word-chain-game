@@ -111,6 +111,7 @@ public class LoginFrame extends JFrame {
             connection.setListener(lobby);   // 수신 시작 전에 메시지를 받을 화면을 먼저 정한다
             connection.start(username);
             lobby.setVisible(true);
+            Sound.login();
             dispose();
         } catch (IOException e) {
             Theme.message(this, "접속 실패", "서버에 접속할 수 없습니다.\n" + e.getMessage(), true);

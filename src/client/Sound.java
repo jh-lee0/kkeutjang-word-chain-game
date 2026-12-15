@@ -28,7 +28,7 @@ public final class Sound {
     private static final double THIN = 0.125, MID = 0.25, FULL = 0.5;
 
     private static final byte[] PRESS = pressSound();
-    private static final byte[] RELEASE = releaseSound();
+    private static final byte[] LOGIN = loginSound();
     private static final byte[] DENY = denySound();
     private static final byte[] CORRECT = coin();
     private static final byte[] WRONG = wrongSound();
@@ -48,15 +48,12 @@ public final class Sound {
 
     private Sound() {}
 
-    /** 버튼을 누르는 순간 "꾸욱" */
+    /** 버튼을 누르는 순간 메뉴 선택음 "띠딩" */
     public static void press() { play(PRESS); }
-    /** 버튼에서 손을 떼는 순간 "뽁" */
-    public static void release() { play(RELEASE); }
-    /** 키보드(Enter)로 버튼을 누른 경우: 꾸욱 + 뽁을 이어서 */
-    public static void click() {
-        play(PRESS);
-        play(RELEASE, 110);
-    }
+    /** 키보드(Enter)로 버튼을 누른 경우 */
+    public static void click() { play(PRESS); }
+    /** 로그인 성공 */
+    public static void login() { play(LOGIN); }
     public static void deny() { play(DENY); }
     public static void correct() { play(CORRECT); }
     public static void wrong() { play(WRONG); }
@@ -96,22 +93,31 @@ public final class Sound {
 
     // ===== 효과음 설계 =====
 
-    // 버튼 누름: 묵직하게 눌려 들어가는 "꾸욱". 음이 아래로 미끄러진다
+    // 버튼 누름: 옛날 게임 메뉴에서 고를 때 나는 "띠딩"
     private static byte[] pressSound() {
-        double[] b = buffer(150);
-        noise(b, 0, 14, 3, 5, 0.55, 2);
-        pulse(b, 0, 130, 330, 185, MID, 0.8, 1.6);
-        pulse(b, 0, 130, 334, 187, THIN, 0.35, 1.6);
-        triangle(b, 0, 140, 165, 92, 0.8, 1.2);
-        return finish(b, 0.5);
+        double[] b = buffer(90);
+        pulse(b, 0, 35, note(81), note(81), THIN, 0.8, 0.3);
+        pulse(b, 35, 50, note(88), note(88), THIN, 0.8, 2.5);
+        echo(b, 30, 0.3, 1);
+        return finish(b, 0.45);
     }
 
-    // 버튼 뗌: 튀어 오르는 "뽁"
-    private static byte[] releaseSound() {
-        double[] b = buffer(70);
-        pulse(b, 0, 60, 520, 1100, THIN, 0.7, 2.2);
-        triangle(b, 0, 55, 260, 520, 0.5, 2.5);
-        return finish(b, 0.4);
+    // 로그인: 짧고 경쾌한 입장 팡파르 "따단 따다단!"
+    private static byte[] loginSound() {
+        double[] b = buffer(1300);
+        int[][] melody = { {72, 0, 90}, {72, 110, 90}, {79, 240, 90}, {76, 350, 90}, {84, 460, 450} };
+        for (int[] m : melody) {
+            boolean longNote = m[2] > 200;
+            pulse(b, m[1], m[2], note(m[0]), note(m[0]), MID, 0.8, longNote ? 1.4 : 0.4,
+                    longNote ? 6 : 0, longNote ? 0.006 : 0);
+            pulse(b, m[1], m[2], note(m[0] - 5), note(m[0] - 5), FULL, 0.3, longNote ? 1.4 : 0.4);
+        }
+        triangle(b, 0, 230, note(48), note(48), 0.7, 0.3);
+        triangle(b, 240, 220, note(43), note(43), 0.7, 0.3);
+        triangle(b, 460, 450, note(48), note(48), 0.8, 1.4);
+        noise(b, 460, 40, 1, 1, 0.4, 2);
+        echo(b, 110, 0.3, 2);
+        return finish(b, 0.65);
     }
 
     // 못 누르는 버튼: 낮은 "부-북"

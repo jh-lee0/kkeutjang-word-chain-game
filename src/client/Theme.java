@@ -99,7 +99,7 @@ public final class Theme {
     /**
      * 프로그램 안의 모든 버튼(콤보 상자 포함)에 누름 소리를 단다.
      * 버튼마다 따로 달지 않고 마우스와 키보드 이벤트를 한곳에서 받는다.
-     * 누르는 순간 "꾸욱", 버튼 위에서 떼면 "뽁", 비활성 버튼을 누르면 거부음.
+     * 누르는 순간 메뉴 선택음, 비활성 버튼을 누르면 거부음.
      */
     private static void installButtonSounds() {
         Toolkit.getDefaultToolkit().addAWTEventListener(e -> {
@@ -114,9 +114,6 @@ public final class Theme {
                 if (m.getID() == MouseEvent.MOUSE_PRESSED) {
                     if (target.isEnabled()) Sound.press();
                     else Sound.deny();
-                } else if (m.getID() == MouseEvent.MOUSE_RELEASED && target.isEnabled()) {
-                    // 버튼 밖으로 끌고 나가서 떼면 눌리지 않은 것이므로 소리를 내지 않는다
-                    if (combo != null || button.getModel().isArmed()) Sound.release();
                 }
             } else if (e instanceof KeyEvent) {
                 KeyEvent k = (KeyEvent) e;
@@ -124,7 +121,6 @@ public final class Theme {
                 AbstractButton b = (AbstractButton) k.getComponent();
                 if (!b.isEnabled()) return;
                 if (k.getID() == KeyEvent.KEY_PRESSED && !b.getModel().isPressed()) Sound.press();
-                else if (k.getID() == KeyEvent.KEY_RELEASED) Sound.release();
             }
         }, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
     }
@@ -346,7 +342,7 @@ public final class Theme {
 
     /**
      * 도트 버튼. 아래쪽에 두께가 있어서 누르면 버튼이 아래로 들어간다.
-     * 마우스를 올리면 밝게, 비활성이면 회색. 누르면 꾸욱, 떼면 뽁 소리 (비활성 버튼을 누르면 거부음)
+     * 마우스를 올리면 밝게, 비활성이면 회색. 누르면 선택음 (비활성 버튼을 누르면 거부음)
      */
     public static class RoundButton extends JButton {
         private static final int DEPTH = 4;   // 버튼 두께 (눌리면 이만큼 내려간다)
@@ -379,7 +375,7 @@ public final class Theme {
             });
         }
 
-        // Enter 등 코드로 누를 때도 눌림 모양과 꾸욱-뽁 소리를 낸다 (마우스로 누를 때 소리는 installButtonSounds)
+        // Enter 등 코드로 누를 때도 눌림 모양과 선택음를 낸다 (마우스로 누를 때 소리는 installButtonSounds)
         @Override
         public void doClick(int pressTime) {
             if (isEnabled()) Sound.click();

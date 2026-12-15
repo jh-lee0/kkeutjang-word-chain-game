@@ -60,12 +60,13 @@ public class WordDictionary {
     }
 
     /**
-     * 5. 힌트 아이템용: first 글자로 시작하고 아직 안 쓴 단어 하나를 찾는다 (first가 0이면 아무 단어)
+     * 5. 힌트 아이템용: 앞 단어 끝 글자(last) 다음에 올 수 있고 아직 안 쓴 단어 하나를 찾는다
+     *    두음법칙도 따른다 (last가 '량'이면 '양'으로 시작하는 단어도 찾음). last가 0이면 아무 단어
      * @return 찾은 단어, 없으면 null
      */
-    public String findWord(char first, Set<String> usedWords) {
+    public String findWord(char last, Set<String> usedWords) {
         for (String w : words) {
-            if ((first == 0 || w.charAt(0) == first) && !usedWords.contains(w)) {
+            if ((last == 0 || common.WordRule.canFollow(last, w.charAt(0))) && !usedWords.contains(w)) {
                 return w;
             }
         }

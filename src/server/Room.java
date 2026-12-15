@@ -1,6 +1,7 @@
 package server;
 
 import common.Protocol;
+import common.WordRule;
 
 import java.util.HashSet;
 import java.util.Vector;
@@ -181,8 +182,8 @@ public class Room {
         }
         if (!currentWord.isEmpty()) {
             char lastChar = currentWord.charAt(currentWord.length() - 1);
-            if (word.charAt(0) != lastChar) {
-                return "'" + lastChar + "'(으)로 시작하는 단어여야 합니다.";
+            if (!WordRule.canFollow(lastChar, word.charAt(0))) {   // 두음법칙: 량 → 양도 허용
+                return "'" + WordRule.startLetters(lastChar) + "'(으)로 시작하는 단어여야 합니다.";
             }
         }
         if (usedWords.contains(word)) {
@@ -213,7 +214,7 @@ public class Room {
             broadcast(Protocol.CHAT + Protocol.SEP + "[턴 안내] 다음 차례는 " + nextUser.getUsername() + "님입니다. 첫 단어를 입력하세요!");
         } else {
             char nextChar = currentWord.charAt(currentWord.length() - 1);
-            broadcast(Protocol.CHAT + Protocol.SEP + "[턴 안내] 다음 차례는 " + nextUser.getUsername() + "님입니다. ('" + nextChar + "'(으)로 시작)");
+            broadcast(Protocol.CHAT + Protocol.SEP + "[턴 안내] 다음 차례는 " + nextUser.getUsername() + "님입니다. ('" + WordRule.startLetters(nextChar) + "'(으)로 시작)");
         }
 
         startTurnTimer();

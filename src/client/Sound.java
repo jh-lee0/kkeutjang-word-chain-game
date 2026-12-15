@@ -30,6 +30,9 @@ public final class Sound {
     private static final byte[] BOOM = boom(800);
     private static final byte[] ITEM = sweep(500, 1600, 220);
     private static final byte[] MY_TURN = concat(tone(880, 60, 0.35), tone(1175, 80, 0.35));
+    private static final byte[] JOIN = concat(tone(988, 120, 0.4), tone(784, 220, 0.4));   // 띵동
+    private static final byte[] LEAVE = concat(tone(523, 90, 0.35), tone(392, 160, 0.35));
+    private static final byte[] NEW_ROOM = concat(tone(784, 70, 0.35), tone(988, 70, 0.35), tone(1319, 140, 0.35));
     private static final byte[] WIN = concat(tone(523, 110, 0.45), tone(659, 110, 0.45),
             tone(784, 110, 0.45), tone(1047, 260, 0.45));
 
@@ -44,6 +47,9 @@ public final class Sound {
     public static void item() { play(ITEM); }
     public static void myTurn() { play(MY_TURN); }
     public static void win() { play(WIN); }
+    public static void join() { play(JOIN); }
+    public static void leave() { play(LEAVE); }
+    public static void newRoom() { play(NEW_ROOM); }
 
     public static boolean isEnabled() { return enabled; }
     public static void setEnabled(boolean on) { enabled = on; }

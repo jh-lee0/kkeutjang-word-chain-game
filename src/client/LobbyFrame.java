@@ -36,6 +36,8 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
 
     private final ServerConnection connection;
     private String username = "";
+    private final java.util.Set<String> knownRooms = new java.util.HashSet<>(); // 새 방 알림음을 위해 본 방 번호 기억
+    private boolean roomListLoaded = false;
 
     private final JLabel lblWelcome = Theme.label("접속 중...", Theme.BODY, Theme.TEXT_MUTED);
     private final DefaultTableModel tableModel = new DefaultTableModel(COLUMNS, 0) {
@@ -176,11 +178,12 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
     // ROOM_LIST|번호,제목,제한시간,체력,인원,최대인원,게임중여부;...
     private void updateRoomList(String body) {
         tableModel.setRowCount(0);
-        if (body.isEmpty()) return;
+        boolean newRoom = false;
 
-        for (String roomInfo : body.split(";")) {
+        for (String roomInfo : body.isEmpty() ? new String[0] : body.split(";")) {
             String[] f = roomInfo.split(",");
             if (f.length < 7) continue;
+            if (knownRooms.add(f[0]) && roomListLoaded) newRoom = true;
             boolean playing = Boolean.parseBoolean(f[6]);
             tableModel.addRow(new Object[]{
                     f[0],
@@ -191,6 +194,9 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
                     playing ? "게임 중" : "대기 중"
             });
         }
+        // 처음 받은 목록이 아니고 새 방이 생겼으며 로비를 보고 있을 때만 알림음
+        if (newRoom && isVisible()) Sound.newRoom();
+        roomListLoaded = true;
     }
 
     // ROOM_JOINED|번호|제목|제한시간|체력|최대인원 → 게임 화면으로 전환

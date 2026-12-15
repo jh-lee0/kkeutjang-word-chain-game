@@ -285,6 +285,8 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     // 채팅은 채팅창에 쌓고, 참가자가 한 말이면 그 사람 자리 위에 말풍선도 띄운다 ("이름: 내용")
     private void onChat(String body) {
         appendLog(body);
+        if (body.startsWith("[입장]")) Sound.join();       // 누가 들어오면 띵동 (방을 만든 사람도 들을 수 있음)
+        else if (body.startsWith("[퇴장]")) Sound.leave();
         String speaker = null;
         for (String name : players) {
             if (body.startsWith(name + ": ") && (speaker == null || name.length() > speaker.length())) {
@@ -453,7 +455,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     private String nextLetterRule() {
         if (wordChain.isEmpty()) return "아무 단어로 시작하세요";
         String last = wordChain.get(wordChain.size() - 1);
-        return "'" + last.charAt(last.length() - 1) + "'(으)로 시작하는 단어";
+        return "'" + common.WordRule.startLetters(last.charAt(last.length() - 1)) + "'(으)로 시작하는 단어";
     }
 
     // 최근 단어 몇 개만 "사과 → 과자 → 자동차" 형태로

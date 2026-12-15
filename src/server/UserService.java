@@ -12,7 +12,10 @@ public class UserService extends Thread {
     private GameServer server; // users 명단에 접근하기 위해 서버 참조
     private DataInputStream dis;
     private DataOutputStream dos;
-    private String username = "";
+    private volatile String username = "";
+    private int hp = 3; // 기본 체력 3
+    private volatile Room room;  // 지금 들어가 있는 방 (로비에 있으면 null)
+    private final Object writeLock = new Object(); // 여러 스레드가 동시에 보내도 메시지가 섞이지 않게 하는 락
 
     public UserService(Socket socket, GameServer server) {
         this.socket = socket;
@@ -26,18 +29,14 @@ public class UserService extends Thread {
     }
 
     // 지정한 사용자에게 메시지 보내기
+    // 사용자 스레드, 타이머 스레드, 다른 사람의 스레드가 동시에 부를 수 있으므로 한 번에 하나씩만 쓴다
     public void writeOne(String msg) {
-        try {
-            dos.writeUTF(msg); // 문자열은 writeUTF() 로 보낸다
-        } catch (IOException e) {
-            System.out.println("전송 오류: " + username);
-        }
-    }
-
-    // 접속한 사용자 모두에게 메시지 보내기
-    public void writeAll(String msg) {
-        for (UserService user : server.getUsers()) {
-            user.writeOne(msg);
+        synchronized (writeLock) {
+            try {
+                dos.writeUTF(msg); // 문자열은 writeUTF() 로 보낸다
+            } catch (IOException e) {
+                System.out.println("전송 오류: " + username);
+            }
         }
     }
 
@@ -46,7 +45,34 @@ public class UserService extends Thread {
         return username;
     }
 
+    public void setUsername(String username) {
+        this.username = username;
+    }
 
+    // 체력 관련 메서드
+    public int getHp() {
+        return hp;
+    }
+
+    public void setHp(int hp) {
+        this.hp = hp;
+    }
+
+    public void decreaseHp() {
+        this.hp--;
+    }
+
+    public boolean isSurviving() {
+        return this.hp > 0;
+    }
+
+    public Room getRoom() {
+        return room;
+    }
+
+    public void setRoom(Room room) {
+        this.room = room;
+    }
 
     @Override
     public void run() {
@@ -54,28 +80,90 @@ public class UserService extends Thread {
             while (true) {
                 String msg = dis.readUTF();                // 메시지 올 때까지 대기
                 String[] parts = msg.split("\\|", 2);      // "CHAT|안녕" → ["CHAT", "안녕"] 으로 분리
-                String cmd = parts[0];
-                String body = parts.length > 1 ? parts[1] : "";
-
-                if (cmd.equals(Protocol.JOIN)) {
-                    username = body;
-                    System.out.println(username + " 입장. 현재 접속자 수: " + server.getUsers().size());
-                    writeOne(Protocol.WELCOME + Protocol.SEP + username + "님 환영합니다.");
-                } else if (cmd.equals(Protocol.CHAT)) {
-                    writeAll(Protocol.CHAT + Protocol.SEP + username + ": " + body);
-                } else if (cmd.equals(Protocol.WORD)) {
-                    // 단어 판정 요청 전달
-                    server.processWord(this, body);
-                } else if (cmd.equals(Protocol.START)) {
-                    // 게임 시작 요청 전달
-                    server.startGame();
-                }
+                handleMessage(parts[0], parts.length > 1 ? parts[1] : "");
             }
         } catch (IOException e) {
             // 클라이언트가 창을 닫으면 readUTF에서 예외 발생 → 여기로 옴
-            System.out.println(username + " 퇴장");
-            server.getUsers().remove(this);
+            server.removeUser(this);
             try { socket.close(); } catch (IOException ignored) {}
+        }
+    }
+
+    // 명령어별로 처리할 메서드를 고른다
+    private void handleMessage(String cmd, String body) {
+        if (username.isEmpty() && !cmd.equals(Protocol.JOIN)) return; // 닉네임 등록 전 명령은 무시
+
+        switch (cmd) {
+            case Protocol.JOIN -> handleJoin(body);
+            case Protocol.ROOM_LIST -> writeOne(server.buildRoomList());
+            case Protocol.CREATE_ROOM -> handleCreateRoom(body);
+            case Protocol.JOIN_ROOM -> handleJoinRoom(body);
+            case Protocol.LEAVE_ROOM -> server.leaveRoom(this);
+            case Protocol.CHAT, Protocol.WORD, Protocol.START -> handleRoomCommand(cmd, body);
+            default -> System.out.println("알 수 없는 명령: " + cmd);
+        }
+    }
+
+    // 접속 직후 닉네임 등록 → 로비에 들어오므로 방 목록을 보내 준다.
+    // 이름이 겹치거나 구분자가 들어 있으면 서버가 고친 이름을 WELCOME으로 알려 준다.
+    private void handleJoin(String requestedName) {
+        if (!username.isEmpty()) return; // 이미 등록됨
+        server.registerName(this, requestedName);
+        System.out.println(username + " 입장. 현재 접속자 수: " + server.getUserCount());
+        writeOne(Protocol.WELCOME + Protocol.SEP + username);
+        writeOne(server.buildRoomList());
+    }
+
+    // CREATE_ROOM|제목|제한시간|체력|최대인원
+    private void handleCreateRoom(String body) {
+        if (room != null) {
+            writeOne(Protocol.ROOM_FAIL + Protocol.SEP + "이미 방에 들어가 있습니다.");
+            return;
+        }
+        String[] f = body.split("\\|");
+        try {
+            // 방 목록 형식에 쓰는 구분자(, ; |)는 제목에서 지운다
+            String title = f[0].replaceAll("[,;|]", "").trim();
+            int timeLimit = Integer.parseInt(f[1]);
+            int hp = Integer.parseInt(f[2]);
+            int maxPlayers = Integer.parseInt(f[3]);
+
+            if (title.isEmpty()) title = username + "님의 방";
+            if (title.length() > 20) title = title.substring(0, 20);
+            if (timeLimit < 1 || hp < 1 || maxPlayers < 2 || maxPlayers > 4) {
+                writeOne(Protocol.ROOM_FAIL + Protocol.SEP + "방 설정 값이 올바르지 않습니다.");
+                return;
+            }
+            server.createRoom(this, title, timeLimit, hp, maxPlayers);
+        } catch (ArrayIndexOutOfBoundsException | NumberFormatException e) {
+            writeOne(Protocol.ROOM_FAIL + Protocol.SEP + "방 만들기 형식이 올바르지 않습니다.");
+        }
+    }
+
+    // JOIN_ROOM|방번호
+    private void handleJoinRoom(String body) {
+        if (room != null) {
+            writeOne(Protocol.ROOM_FAIL + Protocol.SEP + "이미 방에 들어가 있습니다.");
+            return;
+        }
+        try {
+            server.joinRoom(this, Integer.parseInt(body.trim()));
+        } catch (NumberFormatException e) {
+            writeOne(Protocol.ROOM_FAIL + Protocol.SEP + "방 번호가 올바르지 않습니다.");
+        }
+    }
+
+    // 채팅, 단어, 게임 시작은 방 안에서만 쓸 수 있다
+    private void handleRoomCommand(String cmd, String body) {
+        Room myRoom = room;
+        if (myRoom == null) {
+            writeOne(Protocol.CHAT + Protocol.SEP + "[알림] 먼저 방에 들어가야 합니다.");
+            return;
+        }
+        switch (cmd) {
+            case Protocol.CHAT -> myRoom.broadcast(Protocol.CHAT + Protocol.SEP + username + ": " + body);
+            case Protocol.WORD -> myRoom.processWord(this, body);
+            case Protocol.START -> myRoom.startGame(this);
         }
     }
 }

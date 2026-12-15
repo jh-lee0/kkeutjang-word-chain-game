@@ -2,90 +2,102 @@ package client;
 
 import common.Protocol;
 
-import java.awt.EventQueue;
-import java.awt.event.ActionEvent;
+import java.awt.BorderLayout;
+import java.awt.GridLayout;
 import java.awt.event.ActionListener;
+import java.io.IOException;
 
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
-import javax.swing.border.EmptyBorder;
+import javax.swing.SwingUtilities;
 
+/**
+ * 첫 화면. 닉네임과 서버 주소를 입력받아 접속하고 로비로 넘어간다.
+ */
 public class LoginFrame extends JFrame {
-
-    private JPanel contentPane;
-    private JTextField txtUserName;
-    private JTextField txtIpAddress;
-    private JTextField txtPortNumber;
+    private final JTextField txtUserName = Theme.textField();
+    private final JTextField txtIpAddress = Theme.textField();
+    private final JTextField txtPortNumber = Theme.textField();
 
     public static void main(String[] args) {
-        EventQueue.invokeLater(() -> {
-            LoginFrame frame = new LoginFrame();
-            frame.setVisible(true);
-        });
+        SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
     }
 
     public LoginFrame() {
         setTitle("끝장 - 접속");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setBounds(100, 100, 254, 321);
-        contentPane = new JPanel();
-        contentPane.setBorder(new EmptyBorder(5, 5, 5, 5));
-        setContentPane(contentPane);
-        contentPane.setLayout(null);
+        setSize(360, 480);
+        setLocationRelativeTo(null);
+        setResizable(false);
 
-        JLabel lblUserName = new JLabel("User Name");
-        lblUserName.setBounds(12, 39, 82, 33);
-        contentPane.add(lblUserName);
+        JPanel root = new JPanel(new BorderLayout(0, 20));
+        root.setBackground(Theme.BACKGROUND);
+        root.setBorder(BorderFactory.createEmptyBorder(30, 36, 30, 36));
+        setContentPane(root);
 
-        txtUserName = new JTextField();
-        txtUserName.setHorizontalAlignment(SwingConstants.CENTER);
-        txtUserName.setBounds(101, 39, 116, 33);
-        contentPane.add(txtUserName);
+        JLabel title = Theme.label("끝장", Theme.TITLE, Theme.PRIMARY);
+        title.setHorizontalAlignment(SwingConstants.CENTER);
+        JLabel subtitle = Theme.label("2~4인 끝말잇기", Theme.BODY, Theme.TEXT_MUTED);
+        subtitle.setHorizontalAlignment(SwingConstants.CENTER);
+        JPanel header = new JPanel(new GridLayout(2, 1));
+        header.setOpaque(false);
+        header.add(title);
+        header.add(subtitle);
+        root.add(header, BorderLayout.NORTH);
 
-        JLabel lblIpAddress = new JLabel("IP Address");
-        lblIpAddress.setBounds(12, 100, 82, 33);
-        contentPane.add(lblIpAddress);
+        txtIpAddress.setText("127.0.0.1");
+        txtPortNumber.setText(String.valueOf(Protocol.PORT));
 
-        txtIpAddress = new JTextField("127.0.0.1");
-        txtIpAddress.setHorizontalAlignment(SwingConstants.CENTER);
-        txtIpAddress.setBounds(101, 100, 116, 33);
-        contentPane.add(txtIpAddress);
+        JPanel form = new JPanel(new GridLayout(6, 1, 0, 4));
+        form.setOpaque(false);
+        form.add(Theme.label("닉네임", Theme.BODY_BOLD, Theme.TEXT));
+        form.add(txtUserName);
+        form.add(Theme.label("서버 IP", Theme.BODY_BOLD, Theme.TEXT));
+        form.add(txtIpAddress);
+        form.add(Theme.label("포트", Theme.BODY_BOLD, Theme.TEXT));
+        form.add(txtPortNumber);
+        root.add(form, BorderLayout.CENTER);
 
-        JLabel lblPortNumber = new JLabel("Port Number");
-        lblPortNumber.setBounds(12, 163, 82, 33);
-        contentPane.add(lblPortNumber);
+        JButton btnConnect = Theme.button("접속하기", Theme.PRIMARY);
+        btnConnect.setPreferredSize(new java.awt.Dimension(0, 42));
+        root.add(btnConnect, BorderLayout.SOUTH);
 
-        txtPortNumber = new JTextField(String.valueOf(Protocol.PORT));
-        txtPortNumber.setHorizontalAlignment(SwingConstants.CENTER);
-        txtPortNumber.setBounds(101, 163, 116, 33);
-        contentPane.add(txtPortNumber);
-
-        JButton btnConnect = new JButton("Connect");
-        btnConnect.setBounds(12, 223, 205, 38);
-        contentPane.add(btnConnect);
-
-        ConnectAction action = new ConnectAction();
-        btnConnect.addActionListener(action);
-        txtUserName.addActionListener(action);
+        ActionListener connect = e -> connect();
+        btnConnect.addActionListener(connect);
+        txtUserName.addActionListener(connect);
     }
 
-    class ConnectAction implements ActionListener {
-        @Override
-        public void actionPerformed(ActionEvent e) {
-            String username = txtUserName.getText().trim();
-            String ipAddr = txtIpAddress.getText().trim();
-            String portNo = txtPortNumber.getText().trim();
+    private void connect() {
+        String username = txtUserName.getText().trim();
+        if (username.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "닉네임을 입력하세요.");
+            return;
+        }
 
-            if (username.isEmpty()) {
-                return;
-            }
+        int port;
+        try {
+            port = Integer.parseInt(txtPortNumber.getText().trim());
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "포트 번호가 올바르지 않습니다.");
+            return;
+        }
 
-            new GameClient(username, ipAddr, portNo);
+        try {
+            ServerConnection connection = new ServerConnection(txtIpAddress.getText().trim(), port);
+            LobbyFrame lobby = new LobbyFrame(connection);
+            connection.setListener(lobby);   // 수신 시작 전에 메시지를 받을 화면을 먼저 정한다
+            connection.start(username);
+            lobby.setVisible(true);
             dispose();
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "서버에 접속할 수 없습니다.\n" + e.getMessage(),
+                    "접속 실패", JOptionPane.ERROR_MESSAGE);
         }
     }
 }

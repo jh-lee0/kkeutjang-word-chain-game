@@ -333,7 +333,8 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
 
     // TURN|이름
     private void onTurn(String name) {
-        if (!gameRunning) {
+        boolean firstTurn = !gameRunning;
+        if (firstTurn) {
             // 게임 시작 후 첫 턴: 이전 판 기록을 지운다
             gameRunning = true;
             itemUsed = false;
@@ -351,9 +352,12 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         board.setTime(turnTimeLimit);
         refreshBoard();
         updateControls();
+        // 시작 신호 또는 폭탄 던지는 소리, 내 차례면 폭탄을 받은 뒤 경보
+        if (firstTurn) Sound.gameStart();
+        else Sound.throwBomb();
         if (myTurn) {
             txtWord.requestFocusInWindow();
-            Sound.myTurn();
+            Sound.myTurn(firstTurn ? 1000 : 480);
         }
     }
 

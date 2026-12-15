@@ -5,6 +5,7 @@ import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.Set;
 
 public class WordDictionary {
     // 1. 단어들을 담아둘 고속 검색 바구니
@@ -56,5 +57,18 @@ public class WordDictionary {
      */
     public int getWordCount() {
         return words.size();
+    }
+
+    /**
+     * 5. 힌트 아이템용: first 글자로 시작하고 아직 안 쓴 단어 하나를 찾는다 (first가 0이면 아무 단어)
+     * @return 찾은 단어, 없으면 null
+     */
+    public String findWord(char first, Set<String> usedWords) {
+        for (String w : words) {
+            if ((first == 0 || w.charAt(0) == first) && !usedWords.contains(w)) {
+                return w;
+            }
+        }
+        return null;
     }
 }

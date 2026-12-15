@@ -5,6 +5,7 @@ import common.Protocol;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
@@ -15,25 +16,21 @@ import java.util.List;
 import java.util.Map;
 
 import javax.swing.BorderFactory;
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JProgressBar;
-import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.SwingConstants;
 
 /**
- * 게임 방 화면 (가로형). 왼쪽은 게임판, 오른쪽은 채팅.
+ * 게임 방 화면. 가운데는 게임판(GameBoard), 아래는 단어 입력과 아이템, 오른쪽은 채팅.
  * 서버 메시지는 ServerConnection이 EDT에서 onMessage로 넘겨 주므로 여기서 바로 화면을 바꿔도 안전하다.
  */
 public class GameClient extends JFrame implements ServerConnection.MessageListener {
-    private static final int MAX_PLAYERS = 4;
-    private static final int CHAIN_LENGTH = 6; // 화면에 보여 줄 최근 단어 수
+    private static final int CHAIN_LENGTH = 7; // 화면에 보여 줄 최근 단어 수
+    private static final String[] ITEM_TYPES = {Protocol.ITEM_HEAL, Protocol.ITEM_HINT, Protocol.ITEM_HALVE};
 
     private final ServerConnection connection;
     private final LobbyFrame lobby;
@@ -47,19 +44,18 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     private final List<String> wordChain = new ArrayList<>();     // 이번 판에 이어진 단어
     private String currentTurn = "";
     private boolean gameRunning = false;
+    private String myItem = Protocol.ITEM_HEAL;
+    private boolean itemUsed = false;
 
-    // 게임판
-    private final JLabel lblWord = Theme.label("대기 중", Theme.WORD, Theme.TEXT);
-    private final JLabel lblHint = Theme.label("방장이 시작하면 게임이 시작됩니다", Theme.BODY, Theme.TEXT_MUTED);
-    private final JProgressBar timerBar = new JProgressBar();
-    private final PlayerCard[] cards = new PlayerCard[MAX_PLAYERS];
-    private final JLabel lblChain = Theme.label(" ", Theme.BODY, Theme.TEXT_MUTED);
+    // 화면
+    private final GameBoard board;
+    private final JLabel lblChain = Theme.label(" ", Theme.BODY_BOLD, Theme.TEXT);
     private final JTextField txtWord = Theme.textField();
     private final JButton btnSubmit = Theme.button("제출", Theme.PRIMARY);
     private final JButton btnStart = Theme.button("게임 시작", Theme.SUCCESS);
-    private final JLabel lblStatus = Theme.label(" ", Theme.BODY, Theme.DANGER);
-
-    // 채팅
+    private final Theme.RoundButton[] itemButtons = new Theme.RoundButton[ITEM_TYPES.length];
+    private final JLabel lblItemInfo = Theme.label(" ", Theme.BODY, Theme.TEXT_MUTED);
+    private final JLabel lblStatus = Theme.label(" ", Theme.BODY_BOLD, Theme.DANGER);
     private final JTextArea txtLog = new JTextArea();
     private final JTextField txtChat = Theme.textField();
 
@@ -70,10 +66,11 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         this.username = username;
         this.turnTimeLimit = turnTimeLimit;
         this.startHp = startHp;
+        this.board = new GameBoard(turnTimeLimit, startHp);
 
         setTitle("끝장 - " + roomTitle + " (" + username + ")");
-        setSize(1040, 660);
-        setMinimumSize(new Dimension(900, 600));
+        setSize(1120, 760);
+        setMinimumSize(new Dimension(1000, 700));
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
@@ -83,15 +80,21 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             }
         });
 
-        JPanel root = new JPanel(new BorderLayout(14, 14));
-        root.setBackground(Theme.BACKGROUND);
-        root.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+        JPanel root = new Theme.BackgroundPanel(new BorderLayout(14, 12));
+        root.setBorder(BorderFactory.createEmptyBorder(14, 18, 14, 18));
         setContentPane(root);
 
+        JPanel center = new JPanel(new BorderLayout(0, 10));
+        center.setOpaque(false);
+        center.add(board, BorderLayout.CENTER);
+        center.add(buildControls(), BorderLayout.SOUTH);
+
         root.add(buildTopBar(roomTitle, maxPlayers), BorderLayout.NORTH);
-        root.add(buildBoard(), BorderLayout.CENTER);
+        root.add(center, BorderLayout.CENTER);
         root.add(buildChatPanel(), BorderLayout.EAST);
 
+        showWaitingHeader();
+        refreshBoard();
         updateControls();
     }
 
@@ -101,106 +104,112 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         JPanel bar = new JPanel(new BorderLayout());
         bar.setOpaque(false);
 
-        JLabel title = Theme.label(roomTitle, Theme.HEADING, Theme.TEXT);
-        JLabel info = Theme.label(CreateRoomDialog.difficultyName(turnTimeLimit) + "  ·  체력 " + startHp
-                + "  ·  최대 " + maxPlayers + "명", Theme.BODY, Theme.TEXT_MUTED);
+        JLabel title = Theme.label(roomTitle, Theme.HEADING.deriveFont(20f), Theme.TEXT);
+        JLabel info = Theme.label(CreateRoomDialog.difficultyName(turnTimeLimit) + "   체력 " + startHp
+                + "   최대 " + maxPlayers + "명", Theme.BODY, Theme.TEXT_MUTED);
         JPanel left = new JPanel(new GridLayout(2, 1));
         left.setOpaque(false);
         left.add(title);
         left.add(info);
         bar.add(left, BorderLayout.WEST);
 
+        Theme.RoundButton btnSound = Theme.button(soundText(), Theme.SURFACE_LIGHT);
+        btnSound.setPreferredSize(new Dimension(96, 36));
+        btnSound.addActionListener(e -> {
+            Sound.setEnabled(!Sound.isEnabled());
+            btnSound.setText(soundText());
+        });
         JButton btnLeave = Theme.button("나가기", Theme.DANGER);
-        btnLeave.setPreferredSize(new Dimension(100, 36));
+        btnLeave.setPreferredSize(new Dimension(96, 36));
         btnLeave.addActionListener(e -> connection.send(Protocol.LEAVE_ROOM));
-        JPanel right = new JPanel();
+
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
         right.setOpaque(false);
+        right.add(btnSound);
         right.add(btnLeave);
         bar.add(right, BorderLayout.EAST);
         return bar;
     }
 
-    private JPanel buildBoard() {
-        JPanel board = new JPanel(new BorderLayout(0, 14));
-        board.setOpaque(false);
+    private static String soundText() {
+        return Sound.isEnabled() ? "소리 켬" : "소리 끔";
+    }
 
-        // 제시어 + 타이머
-        JPanel promptCard = Theme.card();
-        promptCard.setLayout(new BorderLayout(0, 8));
-        lblWord.setHorizontalAlignment(SwingConstants.CENTER);
-        lblHint.setHorizontalAlignment(SwingConstants.CENTER);
-        timerBar.setMaximum(turnTimeLimit);
-        timerBar.setValue(turnTimeLimit);
-        timerBar.setStringPainted(true);
-        timerBar.setString(turnTimeLimit + "초");
-        timerBar.setFont(Theme.BODY_BOLD);
-        timerBar.setForeground(Theme.PRIMARY);
-        timerBar.setPreferredSize(new Dimension(0, 24));
-        promptCard.add(lblWord, BorderLayout.NORTH);
-        promptCard.add(lblHint, BorderLayout.CENTER);
-        promptCard.add(timerBar, BorderLayout.SOUTH);
-        board.add(promptCard, BorderLayout.NORTH);
-
-        // 참가자 카드 4장
-        JPanel cardRow = new JPanel(new GridLayout(1, MAX_PLAYERS, 10, 0));
-        cardRow.setOpaque(false);
-        for (int i = 0; i < MAX_PLAYERS; i++) {
-            cards[i] = new PlayerCard();
-            cardRow.add(cards[i]);
-        }
-        board.add(cardRow, BorderLayout.CENTER);
-
-        // 이어진 단어 + 단어 입력
-        JPanel bottom = new JPanel();
-        bottom.setOpaque(false);
-        bottom.setLayout(new BoxLayout(bottom, BoxLayout.Y_AXIS));
+    // 게임판 아래: 이어진 단어, 단어 입력, 아이템
+    private JPanel buildControls() {
+        JPanel controls = new JPanel();
+        controls.setOpaque(false);
+        controls.setLayout(new BorderLayout(0, 8));
 
         JPanel chainCard = Theme.card();
-        chainCard.setLayout(new BorderLayout());
-        chainCard.add(Theme.label("이어진 단어", Theme.BODY_BOLD, Theme.TEXT), BorderLayout.WEST);
-        lblChain.setHorizontalAlignment(SwingConstants.RIGHT);
+        chainCard.setLayout(new BorderLayout(12, 0));
+        chainCard.add(Theme.label("이어진 단어", Theme.BODY_BOLD, Theme.ACCENT), BorderLayout.WEST);
         chainCard.add(lblChain, BorderLayout.CENTER);
-        bottom.add(chainCard);
+        controls.add(chainCard, BorderLayout.NORTH);
 
         JPanel inputRow = new JPanel(new BorderLayout(8, 0));
         inputRow.setOpaque(false);
-        inputRow.setBorder(BorderFactory.createEmptyBorder(10, 0, 4, 0));
-        txtWord.setFont(Theme.HEADING);
-        btnSubmit.setPreferredSize(new Dimension(90, 44));
-        btnStart.setPreferredSize(new Dimension(110, 44));
+        txtWord.setFont(Theme.HEADING.deriveFont(18f));
+        txtWord.setPreferredSize(new Dimension(0, 46));
+        txtWord.setToolTipText("내 차례에 단어를 입력하고 Enter");
+        btnSubmit.setPreferredSize(new Dimension(90, 46));
+        btnStart.setPreferredSize(new Dimension(110, 46));
         inputRow.add(txtWord, BorderLayout.CENTER);
         JPanel inputButtons = new JPanel(new GridLayout(1, 2, 8, 0));
         inputButtons.setOpaque(false);
         inputButtons.add(btnSubmit);
         inputButtons.add(btnStart);
         inputRow.add(inputButtons, BorderLayout.EAST);
-        bottom.add(inputRow);
-        bottom.add(lblStatus);
-        board.add(bottom, BorderLayout.SOUTH);
+        controls.add(inputRow, BorderLayout.CENTER);
+
+        JPanel itemRow = new JPanel(new BorderLayout(10, 0));
+        itemRow.setOpaque(false);
+        JPanel itemButtonsPanel = new JPanel(new GridLayout(1, ITEM_TYPES.length, 8, 0));
+        itemButtonsPanel.setOpaque(false);
+        for (int i = 0; i < ITEM_TYPES.length; i++) {
+            String type = ITEM_TYPES[i];
+            Theme.RoundButton b = Theme.button(Art.itemName(type), Theme.SURFACE_LIGHT);
+            b.setIcon(Art.itemIcon(type, 24));
+            b.setIconTextGap(8);
+            b.setToolTipText(Art.itemDescription(type));
+            b.setPreferredSize(new Dimension(138, 40));
+            b.addActionListener(e -> onItemButton(type));
+            itemButtons[i] = b;
+            itemButtonsPanel.add(b);
+        }
+        itemRow.add(itemButtonsPanel, BorderLayout.WEST);
+        JPanel itemText = new JPanel(new GridLayout(2, 1));
+        itemText.setOpaque(false);
+        itemText.add(lblItemInfo);
+        itemText.add(lblStatus);
+        itemRow.add(itemText, BorderLayout.CENTER);
+        controls.add(itemRow, BorderLayout.SOUTH);
 
         ActionListener submit = e -> submitWord();
         txtWord.addActionListener(submit);
         btnSubmit.addActionListener(submit);
         btnStart.addActionListener(e -> connection.send(Protocol.START));
-        return board;
+        return controls;
     }
 
     private JPanel buildChatPanel() {
         JPanel chat = Theme.card();
         chat.setLayout(new BorderLayout(0, 8));
-        chat.setPreferredSize(new Dimension(300, 0));
-        chat.add(Theme.label("채팅", Theme.BODY_BOLD, Theme.TEXT), BorderLayout.NORTH);
+        chat.setPreferredSize(new Dimension(290, 0));
+        chat.add(Theme.label("채팅", Theme.HEADING, Theme.TEXT), BorderLayout.NORTH);
 
         txtLog.setEditable(false);
         txtLog.setLineWrap(true);
         txtLog.setWrapStyleWord(true);
         txtLog.setFont(Theme.BODY);
-        JScrollPane scroll = new JScrollPane(txtLog);
-        scroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
-        chat.add(scroll, BorderLayout.CENTER);
+        txtLog.setBackground(Theme.SURFACE_LIGHT);
+        txtLog.setForeground(Theme.TEXT);
+        txtLog.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        chat.add(Theme.scroll(txtLog), BorderLayout.CENTER);
 
+        txtChat.setPreferredSize(new Dimension(0, 36));
         txtChat.addActionListener(e -> sendChat());
-        txtChat.setToolTipText("채팅 입력 후 Enter");
+        txtChat.setToolTipText("채팅 입력 후 Enter (말풍선으로도 보입니다)");
         chat.add(txtChat, BorderLayout.SOUTH);
         return chat;
     }
@@ -221,18 +230,40 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         txtChat.setText("");
     }
 
+    // 게임 전에는 아이템 고르기, 게임 중에는 고른 아이템 사용
+    private void onItemButton(String type) {
+        if (gameRunning) {
+            connection.send(Protocol.ITEM_USE);
+        } else {
+            connection.send(Protocol.ITEM_SELECT, type);
+        }
+    }
+
     // ===== 서버 메시지 처리 =====
 
     @Override
     public void onMessage(String cmd, String body) {
         switch (cmd) {
-            case Protocol.CHAT -> appendLog(body);
+            case Protocol.CHAT -> onChat(body);
             case Protocol.PLAYERS -> onPlayers(body);
             case Protocol.HP -> onHp(body);
             case Protocol.TURN -> onTurn(body);
             case Protocol.TIME -> onTime(body);
             case Protocol.RESULT -> onResult(body);
             case Protocol.GAME_OVER -> onGameOver(body);
+            case Protocol.ITEM_SET -> {
+                myItem = body;
+                updateControls();
+            }
+            case Protocol.ITEM_USED -> onItemUsed(body);
+            case Protocol.ITEM_FAIL -> {
+                setStatus(body, Theme.DANGER);
+                Sound.wrong();
+            }
+            case Protocol.HINT -> {
+                setStatus("탐지기 결과: '" + body + "' (으)로 이어 갈 수 있습니다", Theme.ACCENT);
+                board.popup(username, body, Theme.INFO);
+            }
             case Protocol.ROOM_LEFT -> {
                 dispose();
                 lobby.returnToLobby();
@@ -247,6 +278,20 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         lobby.exitApp();
     }
 
+    // 채팅은 채팅창에 쌓고, 참가자가 한 말이면 그 사람 자리 위에 말풍선도 띄운다 ("이름: 내용")
+    private void onChat(String body) {
+        appendLog(body);
+        String speaker = null;
+        for (String name : players) {
+            if (body.startsWith(name + ": ") && (speaker == null || name.length() > speaker.length())) {
+                speaker = name; // 이름이 다른 이름의 앞부분과 겹칠 때는 더 긴 이름을 고른다
+            }
+        }
+        if (speaker != null) {
+            board.bubble(speaker, body.substring(speaker.length() + 2));
+        }
+    }
+
     // PLAYERS|이름1,이름2,...
     private void onPlayers(String body) {
         players.clear();
@@ -257,16 +302,29 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         for (String name : players) {
             hpMap.putIfAbsent(name, startHp);
         }
-        refreshCards();
+        if (!gameRunning) showWaitingHeader();
+        refreshBoard();
         updateControls();
     }
 
-    // HP|이름|체력
+    // HP|이름|체력. 게임 중에 줄면 폭발, 늘면 회복 표시
     private void onHp(String body) {
         String[] f = body.split("\\|");
         if (f.length < 2) return;
-        hpMap.put(f[0], Integer.parseInt(f[1]));
-        refreshCards();
+        String name = f[0];
+        int hp = Integer.parseInt(f[1]);
+        int before = hpMap.getOrDefault(name, startHp);
+        hpMap.put(name, hp);
+
+        if (gameRunning && hp < before) {
+            board.explode(name);
+            board.popup(name, hp <= 0 ? "탈락!" : "-1", Theme.DANGER);
+            Sound.boom();
+        } else if (gameRunning && hp > before) {
+            board.popup(name, "+1", Theme.SUCCESS);
+        }
+        refreshBoard();
+        updateControls();
     }
 
     // TURN|이름
@@ -274,41 +332,46 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         if (!gameRunning) {
             // 게임 시작 후 첫 턴: 이전 판 기록을 지운다
             gameRunning = true;
+            itemUsed = false;
             wordChain.clear();
             lblChain.setText(" ");
-            lblWord.setText("첫 단어");
         }
         currentTurn = name;
-        lblStatus.setText(" ");
+        setStatus(" ", Theme.DANGER);
         boolean myTurn = name.equals(username);
         String rule = nextLetterRule();
-        lblHint.setText(myTurn ? "내 차례! " + rule : name + "님의 차례 · " + rule);
-        lblHint.setForeground(myTurn ? Theme.PRIMARY : Theme.TEXT_MUTED);
-        refreshCards();
+        String lastWord = wordChain.isEmpty() ? "첫 단어" : wordChain.get(wordChain.size() - 1);
+        board.setHeader(lastWord, !wordChain.isEmpty(),
+                myTurn ? "내 차례!  " + rule : name + "님의 차례  ·  " + rule,
+                myTurn ? Theme.PRIMARY : Theme.TEXT_MUTED);
+        board.setTime(turnTimeLimit);
+        refreshBoard();
         updateControls();
-        if (myTurn) txtWord.requestFocusInWindow();
+        if (myTurn) {
+            txtWord.requestFocusInWindow();
+            Sound.myTurn();
+        }
     }
 
-    // TIME|남은초
+    // TIME|남은초. 3초부터 째깍 소리
     private void onTime(String body) {
         int sec = Integer.parseInt(body);
-        timerBar.setValue(sec);
-        timerBar.setString(sec + "초");
-        // 남은 시간이 1/3 이하면 빨간색 경고
-        timerBar.setForeground(sec * 3 <= turnTimeLimit ? Theme.DANGER : Theme.PRIMARY);
+        board.setTime(sec);
+        if (gameRunning && sec <= 3) Sound.tick(sec == 1);
     }
 
     // RESULT|OK|이름|단어  또는  RESULT|FAIL|이유
     private void onResult(String body) {
         String[] f = body.split("\\|", 3);
         if (f[0].equals("OK") && f.length >= 3) {
-            String word = f[2];
-            wordChain.add(word);
-            lblWord.setText(word);
+            wordChain.add(f[2]);
             lblChain.setText(formatChain());
-            appendLog("[정답] " + f[1] + ": " + word);
+            appendLog("[정답] " + f[1] + ": " + f[2]);
+            board.popup(f[1], "통과!", Theme.SUCCESS);
+            Sound.correct();
         } else if (f.length >= 2) {
-            lblStatus.setText(f[1]);
+            setStatus(f[1], Theme.DANGER);
+            Sound.wrong();
         }
     }
 
@@ -316,18 +379,44 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     private void onGameOver(String winner) {
         gameRunning = false;
         currentTurn = "";
-        lblWord.setText("승자: " + winner);
-        lblHint.setText(winner.equals(username) ? "축하합니다! 최후의 1인입니다" : "게임이 끝났습니다");
-        lblHint.setForeground(Theme.ACCENT);
-        timerBar.setValue(0);
-        timerBar.setString("게임 종료");
-        refreshCards();
+        board.setWinner(winner);
+        board.setHeader("게임 종료", false,
+                winner.equals(username) ? "축하합니다! 최후의 1인입니다" : "최후의 승자: " + winner, Theme.ACCENT);
+        Sound.win();
+        refreshBoard();
+        updateControls();
+    }
+
+    // ITEM_USED|이름|종류
+    private void onItemUsed(String body) {
+        String[] f = body.split("\\|");
+        if (f.length < 2) return;
+        if (f[0].equals(username)) itemUsed = true;
+        board.popup(f[0], Art.itemName(f[1]), Theme.ACCENT);
+        if (f[1].equals(Protocol.ITEM_HALVE) && !currentTurn.isEmpty()) {
+            board.popup(currentTurn, "시간 절반!", Theme.DANGER);
+        }
+        Sound.item();
         updateControls();
     }
 
     // ===== 화면 갱신 =====
 
-    // 내 차례일 때만 단어 입력, 방장이고 대기 중일 때만 시작 버튼
+    private void showWaitingHeader() {
+        boolean isOwner = !players.isEmpty() && players.get(0).equals(username);
+        String sub;
+        if (players.size() < 2) sub = "다른 참가자를 기다리는 중입니다";
+        else if (isOwner) sub = "모두 모이면 [게임 시작]을 누르세요";
+        else sub = "방장이 게임을 시작하기를 기다리는 중입니다";
+        board.setHeader("대기 중", false, sub, Theme.TEXT_MUTED);
+    }
+
+    private void refreshBoard() {
+        board.setPlayers(players, hpMap, username);
+        board.setState(currentTurn, gameRunning);
+    }
+
+    // 내 차례일 때만 단어 입력, 방장이고 대기 중일 때만 시작 버튼, 아이템은 상태에 따라
     private void updateControls() {
         boolean myTurn = gameRunning && currentTurn.equals(username);
         txtWord.setEnabled(myTurn);
@@ -336,18 +425,24 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         boolean isOwner = !players.isEmpty() && players.get(0).equals(username);
         btnStart.setVisible(isOwner);
         btnStart.setEnabled(isOwner && !gameRunning && players.size() >= 2);
+
+        boolean alive = hpMap.getOrDefault(username, startHp) > 0;
+        for (int i = 0; i < ITEM_TYPES.length; i++) {
+            boolean selected = ITEM_TYPES[i].equals(myItem);
+            Theme.RoundButton b = itemButtons[i];
+            b.setColor(selected ? Theme.PRIMARY_DARK : Theme.SURFACE_LIGHT);
+            b.setOutline(selected && !(gameRunning && itemUsed) ? Theme.ACCENT : null);
+            b.setEnabled(gameRunning ? selected && !itemUsed && alive : true);
+        }
+
+        if (!gameRunning) lblItemInfo.setText("게임 전 아이템 선택: " + Art.itemName(myItem));
+        else if (itemUsed) lblItemInfo.setText("이번 판의 아이템을 이미 사용했습니다.");
+        else lblItemInfo.setText("눌러서 사용: " + Art.itemDescription(myItem));
     }
 
-    private void refreshCards() {
-        for (int i = 0; i < MAX_PLAYERS; i++) {
-            if (i < players.size()) {
-                String name = players.get(i);
-                cards[i].show(name, i == 0, name.equals(username), hpMap.getOrDefault(name, startHp),
-                        startHp, gameRunning && name.equals(currentTurn));
-            } else {
-                cards[i].showEmpty();
-            }
-        }
+    private void setStatus(String text, Color color) {
+        lblStatus.setText(text);
+        lblStatus.setForeground(color);
     }
 
     // 다음 사람이 지켜야 할 규칙: 첫 단어면 자유, 아니면 마지막 단어의 끝 글자로 시작
@@ -367,47 +462,5 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     private void appendLog(String msg) {
         txtLog.append(msg + "\n");
         txtLog.setCaretPosition(txtLog.getDocument().getLength());
-    }
-
-    /** 참가자 한 명을 보여 주는 카드: 이름, 방장/나 표시, 하트, 상태 */
-    private static class PlayerCard extends JPanel {
-        private final JLabel lblName = Theme.label("", Theme.HEADING, Theme.TEXT);
-        private final JLabel lblRole = Theme.label("", Theme.BODY, Theme.TEXT_MUTED);
-        private final JLabel lblHearts = Theme.label("", Theme.HEADING, Theme.DANGER);
-        private final JLabel lblState = Theme.label("", Theme.BODY_BOLD, Theme.TEXT_MUTED);
-
-        PlayerCard() {
-            setLayout(new GridLayout(4, 1, 0, 2));
-            for (JLabel l : new JLabel[]{lblName, lblRole, lblHearts, lblState}) {
-                l.setHorizontalAlignment(SwingConstants.CENTER);
-                add(l);
-            }
-            showEmpty();
-        }
-
-        void show(String name, boolean owner, boolean me, int hp, int maxHp, boolean turn) {
-            lblName.setText(name);
-            lblRole.setText(owner ? (me ? "방장 · 나" : "방장") : (me ? "나" : " "));
-
-            boolean out = hp <= 0;
-            lblHearts.setText(out ? " " : "♥".repeat(hp) + "♡".repeat(Math.max(0, maxHp - hp)));
-            lblState.setText(out ? "탈락" : turn ? "차례!" : " ");
-            lblState.setForeground(out ? Theme.TEXT_MUTED : Theme.ACCENT);
-
-            Color background = out ? Theme.DISABLED : turn ? Theme.ACCENT_LIGHT : Theme.SURFACE;
-            setBackground(background);
-            setBorder(Theme.cardBorder(turn ? Theme.ACCENT : Theme.BORDER, turn ? 3 : 1));
-            lblName.setForeground(out ? Theme.TEXT_MUTED : Theme.TEXT);
-        }
-
-        void showEmpty() {
-            lblName.setText("빈 자리");
-            lblName.setForeground(Theme.TEXT_MUTED);
-            lblRole.setText(" ");
-            lblHearts.setText(" ");
-            lblState.setText(" ");
-            setBackground(Theme.BACKGROUND);
-            setBorder(Theme.cardBorder(Theme.BORDER, 1));
-        }
     }
 }

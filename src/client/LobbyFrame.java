@@ -3,8 +3,12 @@ package client;
 import common.Protocol;
 
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
@@ -19,6 +23,8 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -38,13 +44,27 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
             return false; // 표는 보기 전용
         }
     };
-    private final JTable roomTable = new JTable(tableModel);
+    private final JTable roomTable = new JTable(tableModel) {
+        // 방이 하나도 없으면 빈 표 가운데에 안내 문구를 그린다
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            if (getRowCount() > 0) return;
+            Graphics2D g2 = Theme.smooth(g);
+            g2.setFont(Theme.HEADING);
+            g2.setColor(Theme.TEXT_MUTED);
+            String text = "아직 방이 없습니다. [방 만들기]로 첫 방을 열어 보세요!";
+            int tw = g2.getFontMetrics().stringWidth(text);
+            g2.drawString(text, (getWidth() - tw) / 2, getHeight() / 2);
+            g2.dispose();
+        }
+    };
 
     public LobbyFrame(ServerConnection connection) {
         this.connection = connection;
 
         setTitle("끝장 - 로비");
-        setSize(720, 520);
+        setSize(820, 580);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
@@ -54,9 +74,8 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
             }
         });
 
-        JPanel root = new JPanel(new BorderLayout(0, 14));
-        root.setBackground(Theme.BACKGROUND);
-        root.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        JPanel root = new Theme.BackgroundPanel(new BorderLayout(0, 14));
+        root.setBorder(BorderFactory.createEmptyBorder(14, 24, 20, 24));
         setContentPane(root);
 
         root.add(buildHeader(), BorderLayout.NORTH);
@@ -65,23 +84,40 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
     }
 
     private JPanel buildHeader() {
-        JPanel header = new JPanel(new BorderLayout());
+        JPanel header = new JPanel(new BorderLayout(10, 0));
         header.setOpaque(false);
-        header.add(Theme.label("끝장 로비", Theme.TITLE, Theme.PRIMARY), BorderLayout.WEST);
+        header.add(new BombLogo(76), BorderLayout.WEST);
+
+        JPanel titles = new JPanel(new GridLayout(2, 1));
+        titles.setOpaque(false);
+        titles.add(Theme.label("끝장 로비", Theme.TITLE, Theme.PRIMARY));
+        titles.add(Theme.label("방을 골라 들어가거나 새 방을 만드세요. 폭탄이 터지기 전에 단어를 넘기세요!",
+                Theme.BODY, Theme.TEXT_MUTED));
+        header.add(titles, BorderLayout.CENTER);
+
+        lblWelcome.setFont(Theme.BODY_BOLD);
+        lblWelcome.setForeground(Theme.ACCENT);
         header.add(lblWelcome, BorderLayout.EAST);
         return header;
     }
 
     private JScrollPane buildRoomTable() {
-        roomTable.setFont(Theme.BODY);
-        roomTable.setRowHeight(34);
+        roomTable.setFont(Theme.BODY_BOLD);
+        roomTable.setRowHeight(40);
         roomTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        roomTable.getTableHeader().setFont(Theme.BODY_BOLD);
-        roomTable.getTableHeader().setReorderingAllowed(false);
         roomTable.setShowVerticalLines(false);
         roomTable.setGridColor(Theme.BORDER);
+        roomTable.setFillsViewportHeight(true);
+        roomTable.setBackground(Theme.SURFACE);
+        roomTable.setForeground(Theme.TEXT);
+        roomTable.setSelectionBackground(Theme.PRIMARY_DARK);
+        roomTable.setSelectionForeground(java.awt.Color.WHITE);
+        roomTable.getTableHeader().setReorderingAllowed(false);
+        roomTable.getTableHeader().setPreferredSize(new Dimension(0, 34));
+        roomTable.getTableHeader().setDefaultRenderer(new HeaderRenderer());
+        roomTable.setDefaultRenderer(Object.class, new RoomCellRenderer());
         roomTable.getColumnModel().getColumn(0).setMaxWidth(60);
-        roomTable.getColumnModel().getColumn(1).setPreferredWidth(240);
+        roomTable.getColumnModel().getColumn(1).setPreferredWidth(260);
 
         // 방을 더블클릭하면 입장
         roomTable.addMouseListener(new MouseAdapter() {
@@ -91,18 +127,17 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
             }
         });
 
-        JScrollPane scroll = new JScrollPane(roomTable);
-        scroll.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
+        JScrollPane scroll = Theme.scroll(roomTable);
         scroll.getViewport().setBackground(Theme.SURFACE);
         return scroll;
     }
 
     private JPanel buildButtons() {
-        JButton btnRefresh = Theme.button("새로고침", Theme.TEXT_MUTED);
+        JButton btnRefresh = Theme.button("새로고침", Theme.SURFACE_LIGHT);
         JButton btnCreate = Theme.button("방 만들기", Theme.PRIMARY);
         JButton btnJoin = Theme.button("입장", Theme.SUCCESS);
         for (JButton b : new JButton[]{btnRefresh, btnCreate, btnJoin}) {
-            b.setPreferredSize(new Dimension(110, 40));
+            b.setPreferredSize(new Dimension(120, 42));
         }
 
         btnRefresh.addActionListener(e -> connection.send(Protocol.ROOM_LIST));
@@ -198,5 +233,48 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
     public void onDisconnected() {
         JOptionPane.showMessageDialog(this, "서버와 연결이 끊어졌습니다.", "연결 끊김", JOptionPane.ERROR_MESSAGE);
         exitApp();
+    }
+
+    // 표 머리글: 어두운 바탕에 노란 글씨
+    private static class HeaderRenderer extends DefaultTableCellRenderer {
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+                                                       boolean focus, int row, int column) {
+            super.getTableCellRendererComponent(table, value, selected, focus, row, column);
+            setFont(Theme.BODY_BOLD);
+            setBackground(Theme.SURFACE_LIGHT);
+            setForeground(Theme.ACCENT);
+            setHorizontalAlignment(column == 1 ? SwingConstants.LEFT : SwingConstants.CENTER);
+            setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 2, 0, Theme.PRIMARY),
+                    BorderFactory.createEmptyBorder(0, 10, 0, 10)));
+            return this;
+        }
+    }
+
+    // 방 목록 칸: 줄마다 배경을 번갈아 칠하고, 상태 칸은 색으로 구분
+    private static class RoomCellRenderer extends DefaultTableCellRenderer {
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+                                                       boolean focus, int row, int column) {
+            super.getTableCellRendererComponent(table, value, selected, false, row, column);
+            setHorizontalAlignment(column == 1 ? SwingConstants.LEFT : SwingConstants.CENTER);
+            setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
+            if (selected) {
+                setBackground(Theme.PRIMARY_DARK);
+                setForeground(java.awt.Color.WHITE);
+                return this;
+            }
+            setBackground(row % 2 == 0 ? Theme.SURFACE : Theme.SURFACE_LIGHT);
+            String text = String.valueOf(value);
+            if (column == 5) {
+                setForeground(text.equals("대기 중") ? Theme.SUCCESS : Theme.PRIMARY);
+            } else if (column == 3) {
+                setForeground(Theme.DANGER);
+            } else {
+                setForeground(Theme.TEXT);
+            }
+            return this;
+        }
     }
 }

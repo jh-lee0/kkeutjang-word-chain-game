@@ -3,6 +3,8 @@ package client;
 import common.Protocol;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.event.ActionListener;
 import java.io.IOException;
@@ -32,45 +34,63 @@ public class LoginFrame extends JFrame {
     public LoginFrame() {
         setTitle("끝장 - 접속");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(360, 480);
+        setSize(420, 600);
         setLocationRelativeTo(null);
         setResizable(false);
 
-        JPanel root = new JPanel(new BorderLayout(0, 20));
-        root.setBackground(Theme.BACKGROUND);
-        root.setBorder(BorderFactory.createEmptyBorder(30, 36, 30, 36));
+        JPanel root = new Theme.BackgroundPanel(new BorderLayout(0, 16));
+        root.setBorder(BorderFactory.createEmptyBorder(18, 40, 28, 40));
         setContentPane(root);
 
-        JLabel title = Theme.label("끝장", Theme.TITLE, Theme.PRIMARY);
-        title.setHorizontalAlignment(SwingConstants.CENTER);
-        JLabel subtitle = Theme.label("2~4인 끝말잇기", Theme.BODY, Theme.TEXT_MUTED);
-        subtitle.setHorizontalAlignment(SwingConstants.CENTER);
-        JPanel header = new JPanel(new GridLayout(2, 1));
-        header.setOpaque(false);
-        header.add(title);
-        header.add(subtitle);
-        root.add(header, BorderLayout.NORTH);
-
-        txtIpAddress.setText("127.0.0.1");
-        txtPortNumber.setText(String.valueOf(Protocol.PORT));
-
-        JPanel form = new JPanel(new GridLayout(6, 1, 0, 4));
-        form.setOpaque(false);
-        form.add(Theme.label("닉네임", Theme.BODY_BOLD, Theme.TEXT));
-        form.add(txtUserName);
-        form.add(Theme.label("서버 IP", Theme.BODY_BOLD, Theme.TEXT));
-        form.add(txtIpAddress);
-        form.add(Theme.label("포트", Theme.BODY_BOLD, Theme.TEXT));
-        form.add(txtPortNumber);
-        root.add(form, BorderLayout.CENTER);
+        root.add(buildHeader(), BorderLayout.NORTH);
+        root.add(buildForm(), BorderLayout.CENTER);
 
         JButton btnConnect = Theme.button("접속하기", Theme.PRIMARY);
-        btnConnect.setPreferredSize(new java.awt.Dimension(0, 42));
+        btnConnect.setFont(Theme.HEADING);
+        btnConnect.setPreferredSize(new Dimension(0, 48));
         root.add(btnConnect, BorderLayout.SOUTH);
 
         ActionListener connect = e -> connect();
         btnConnect.addActionListener(connect);
         txtUserName.addActionListener(connect);
+    }
+
+    // 폭탄 그림 + 게임 이름
+    private JPanel buildHeader() {
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+
+        JPanel logoRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        logoRow.setOpaque(false);
+        logoRow.add(new BombLogo(150));
+        header.add(logoRow, BorderLayout.NORTH);
+
+        JLabel title = Theme.label("끝장", Theme.LOGO, Theme.PRIMARY);
+        title.setHorizontalAlignment(SwingConstants.CENTER);
+        JLabel subtitle = Theme.label("폭탄 돌리기 끝말잇기 (2~4인)", Theme.BODY_BOLD, Theme.ACCENT);
+        subtitle.setHorizontalAlignment(SwingConstants.CENTER);
+        JPanel texts = new JPanel(new BorderLayout(0, 2));
+        texts.setOpaque(false);
+        texts.add(title, BorderLayout.CENTER);
+        texts.add(subtitle, BorderLayout.SOUTH);
+        header.add(texts, BorderLayout.CENTER);
+        return header;
+    }
+
+    private JPanel buildForm() {
+        txtIpAddress.setText("127.0.0.1");
+        txtPortNumber.setText(String.valueOf(Protocol.PORT));
+
+        JPanel card = Theme.card();
+        card.setLayout(new GridLayout(6, 1, 0, 4));
+        card.setBorder(BorderFactory.createEmptyBorder(14, 18, 16, 18));
+        card.add(Theme.label("닉네임", Theme.BODY_BOLD, Theme.TEXT));
+        card.add(txtUserName);
+        card.add(Theme.label("서버 IP", Theme.BODY_BOLD, Theme.TEXT_MUTED));
+        card.add(txtIpAddress);
+        card.add(Theme.label("포트", Theme.BODY_BOLD, Theme.TEXT_MUTED));
+        card.add(txtPortNumber);
+        return card;
     }
 
     private void connect() {

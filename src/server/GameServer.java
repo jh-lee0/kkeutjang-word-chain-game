@@ -19,8 +19,9 @@ public class GameServer {
     private final WordDictionary dictionary = new WordDictionary(); // 모든 방이 같이 쓰는 사전
     private int nextRoomId = 1;                                // 다음에 만들 방 번호
 
-    public void start() {
-        dictionary.loadDictionary("data/words.txt");
+    // 단어 사전 파일 경로는 실행할 때 인자로 바꿀 수 있다
+    public void start(String dictionaryPath) {
+        dictionary.loadDictionary(dictionaryPath);
 
         try (ServerSocket serverSocket = new ServerSocket(Protocol.PORT)) {
             System.out.println("서버 시작. 포트: " + Protocol.PORT);
@@ -147,6 +148,8 @@ public class GameServer {
     }
 
     public static void main(String[] args) {
-        new GameServer().start();
+        // 인자가 없으면 기본 사전을 쓴다. 예: java server.GameServer 다른사전.txt
+        String dictionaryPath = args.length > 0 ? args[0] : "data/words.txt";
+        new GameServer().start(dictionaryPath);
     }
 }

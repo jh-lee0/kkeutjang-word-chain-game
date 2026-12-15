@@ -21,30 +21,29 @@ public class CreateRoomDialog extends JDialog {
     private static final int[] DIFFICULTY_SECONDS = {15, 10, 5};
 
     private final JTextField txtTitle = Theme.textField();
-    private final JComboBox<String> cbDifficulty = new JComboBox<>(DIFFICULTY_NAMES);
-    private final JComboBox<Integer> cbHp = new JComboBox<>(new Integer[]{3, 4, 5});
-    private final JComboBox<Integer> cbMaxPlayers = new JComboBox<>(new Integer[]{2, 3, 4});
+    private final JComboBox<String> cbDifficulty = Theme.comboBox(DIFFICULTY_NAMES);
+    private final JComboBox<Integer> cbHp = Theme.comboBox(new Integer[]{3, 4, 5});
+    private final JComboBox<Integer> cbMaxPlayers = Theme.comboBox(new Integer[]{2, 3, 4});
     private boolean confirmed = false;
 
     public CreateRoomDialog(JFrame owner, String username) {
         super(owner, "방 만들기", true); // true: 이 창을 닫을 때까지 뒤 화면을 막는 모달 창
-        setSize(340, 420);
+        setSize(360, 470);
         setLocationRelativeTo(owner);
         setResizable(false);
 
-        JPanel root = new JPanel(new BorderLayout(0, 16));
-        root.setBackground(Theme.BACKGROUND);
-        root.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
+        JPanel root = new Theme.BackgroundPanel(new BorderLayout(0, 16));
+        root.setBorder(BorderFactory.createEmptyBorder(18, 24, 20, 24));
         setContentPane(root);
 
         txtTitle.setText(username + "님의 방");
-        cbDifficulty.setFont(Theme.BODY);
-        cbHp.setFont(Theme.BODY);
-        cbMaxPlayers.setFont(Theme.BODY);
         cbMaxPlayers.setSelectedItem(4);
 
-        JPanel form = new JPanel(new GridLayout(8, 1, 0, 4));
-        form.setOpaque(false);
+        root.add(Theme.label("새 방 만들기", Theme.TITLE, Theme.PRIMARY), BorderLayout.NORTH);
+
+        JPanel form = Theme.card();
+        form.setLayout(new GridLayout(8, 1, 0, 4));
+        form.setBorder(BorderFactory.createEmptyBorder(12, 16, 14, 16));
         form.add(Theme.label("방 제목", Theme.BODY_BOLD, Theme.TEXT));
         form.add(txtTitle);
         form.add(Theme.label("난이도 (턴 제한시간)", Theme.BODY_BOLD, Theme.TEXT));
@@ -56,7 +55,9 @@ public class CreateRoomDialog extends JDialog {
         root.add(form, BorderLayout.CENTER);
 
         JButton btnOk = Theme.button("만들기", Theme.PRIMARY);
-        JButton btnCancel = Theme.button("취소", Theme.TEXT_MUTED);
+        JButton btnCancel = Theme.button("취소", Theme.SURFACE_LIGHT);
+        btnOk.setPreferredSize(new java.awt.Dimension(96, 40));
+        btnCancel.setPreferredSize(new java.awt.Dimension(96, 40));
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         buttons.setOpaque(false);
         buttons.add(btnCancel);

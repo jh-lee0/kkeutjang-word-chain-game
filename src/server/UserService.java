@@ -15,6 +15,8 @@ public class UserService extends Thread {
     private volatile String username = "";
     private int hp = 3; // 기본 체력 3
     private volatile Room room;  // 지금 들어가 있는 방 (로비에 있으면 null)
+    private String item = Protocol.ITEM_HEAL; // 게임 전에 고른 아이템
+    private boolean itemUsed = false;          // 이번 판에 아이템을 썼는지
     private final Object writeLock = new Object(); // 여러 스레드가 동시에 보내도 메시지가 섞이지 않게 하는 락
 
     public UserService(Socket socket, GameServer server) {
@@ -62,6 +64,26 @@ public class UserService extends Thread {
         this.hp--;
     }
 
+    public void increaseHp() {
+        this.hp++;
+    }
+
+    public String getItem() {
+        return item;
+    }
+
+    public void setItem(String item) {
+        this.item = item;
+    }
+
+    public boolean isItemUsed() {
+        return itemUsed;
+    }
+
+    public void setItemUsed(boolean itemUsed) {
+        this.itemUsed = itemUsed;
+    }
+
     public boolean isSurviving() {
         return this.hp > 0;
     }
@@ -99,7 +121,8 @@ public class UserService extends Thread {
             case Protocol.CREATE_ROOM -> handleCreateRoom(body);
             case Protocol.JOIN_ROOM -> handleJoinRoom(body);
             case Protocol.LEAVE_ROOM -> server.leaveRoom(this);
-            case Protocol.CHAT, Protocol.WORD, Protocol.START -> handleRoomCommand(cmd, body);
+            case Protocol.CHAT, Protocol.WORD, Protocol.START,
+                 Protocol.ITEM_SELECT, Protocol.ITEM_USE -> handleRoomCommand(cmd, body);
             default -> System.out.println("알 수 없는 명령: " + cmd);
         }
     }
@@ -153,7 +176,7 @@ public class UserService extends Thread {
         }
     }
 
-    // 채팅, 단어, 게임 시작은 방 안에서만 쓸 수 있다
+    // 채팅, 단어, 게임 시작, 아이템은 방 안에서만 쓸 수 있다
     private void handleRoomCommand(String cmd, String body) {
         Room myRoom = room;
         if (myRoom == null) {
@@ -164,6 +187,8 @@ public class UserService extends Thread {
             case Protocol.CHAT -> myRoom.broadcast(Protocol.CHAT + Protocol.SEP + username + ": " + body);
             case Protocol.WORD -> myRoom.processWord(this, body);
             case Protocol.START -> myRoom.startGame(this);
+            case Protocol.ITEM_SELECT -> myRoom.selectItem(this, body.trim());
+            case Protocol.ITEM_USE -> myRoom.useItem(this);
         }
     }
 }

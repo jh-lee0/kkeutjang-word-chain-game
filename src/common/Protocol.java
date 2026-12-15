@@ -13,6 +13,8 @@ public class Protocol {
     public static final String CREATE_ROOM = "CREATE_ROOM"; // 방 만들기 (CREATE_ROOM|제목|제한시간|체력|최대인원)
     public static final String JOIN_ROOM = "JOIN_ROOM";     // 방 입장 (JOIN_ROOM|방번호)
     public static final String LEAVE_ROOM = "LEAVE_ROOM";   // 방 나가기
+    public static final String ITEM_SELECT = "ITEM_SELECT"; // 게임 전 아이템 고르기 (ITEM_SELECT|종류)
+    public static final String ITEM_USE = "ITEM_USE";       // 게임 중 아이템 사용 (한 판에 한 번)
 
     // 메시지 종류 (서버 -> 클라이언트)
     public static final String WELCOME = "WELCOME"; // 접속 승인 (WELCOME|서버가 확정한 닉네임)
@@ -26,6 +28,15 @@ public class Protocol {
     public static final String ROOM_FAIL = "ROOM_FAIL";     // 만들기/입장 실패 (ROOM_FAIL|이유)
     public static final String ROOM_LEFT = "ROOM_LEFT";     // 방에서 나와 로비로 돌아감
     public static final String PLAYERS = "PLAYERS";         // 방 참가자 명단 (PLAYERS|이름1,이름2,...)
+    public static final String ITEM_SET = "ITEM_SET";       // 내 아이템이 정해짐 (ITEM_SET|종류)
+    public static final String ITEM_USED = "ITEM_USED";     // 누가 아이템을 씀 (ITEM_USED|이름|종류)
+    public static final String ITEM_FAIL = "ITEM_FAIL";     // 아이템을 쓸 수 없음 (ITEM_FAIL|이유)
+    public static final String HINT = "HINT";               // 힌트 아이템 결과, 쓴 사람에게만 (HINT|단어)
+
+    // 아이템 종류
+    public static final String ITEM_HEAL = "HEAL";   // 해체 키트: 체력 +1
+    public static final String ITEM_HINT = "HINT";   // 탐지기: 이어 갈 수 있는 단어 하나 보기
+    public static final String ITEM_HALVE = "HALVE"; // 심지 자르기: 지금 차례인 상대의 남은 시간 절반
 
     private Protocol() {} // 생성자를 private로 막아 객체 생성을 막는다
 }

@@ -32,6 +32,7 @@ public class Room {
     // 제한시간 타이머
     private Thread timerThread;
     private volatile boolean timerRunning = false;
+    private int remainingTime;   // 지금 턴의 남은 초 (심지 자르기 아이템이 절반으로 줄인다)
 
     public Room(int id, String title, int turnTimeLimit, int startHp, int maxPlayers,
                 WordDictionary dictionary, Runnable onStatusChanged) {
@@ -57,6 +58,7 @@ public class Room {
         users.add(user);
         user.setRoom(this);
         user.setHp(startHp);
+        user.writeOne(Protocol.ITEM_SET + Protocol.SEP + user.getItem()); // 새 방에서도 고른 아이템 유지
         broadcast(Protocol.CHAT + Protocol.SEP + "[입장] " + user.getUsername() + "님이 들어왔습니다. ("
                 + users.size() + "/" + maxPlayers + ")");
         broadcastPlayers();
@@ -129,9 +131,10 @@ public class Room {
         usedWords.clear();
         currentTurnIndex = 0;
 
-        // 모든 플레이어 체력을 방 설정값으로 초기화하고 공지
+        // 모든 플레이어 체력과 아이템을 초기화하고 공지
         for (UserService user : users) {
             user.setHp(startHp);
+            user.setItemUsed(false);
             broadcast(Protocol.HP + Protocol.SEP + user.getUsername() + Protocol.SEP + user.getHp());
         }
 
@@ -221,16 +224,16 @@ public class Room {
         stopTimer();
         timerRunning = true;
 
+        remainingTime = turnTimeLimit;
         timerThread = new Thread(() -> {
-            int remaining = turnTimeLimit;
-            while (timerRunning && remaining > 0) {
-                broadcast(Protocol.TIME + Protocol.SEP + remaining);
+            while (timerRunning) {
+                broadcast(Protocol.TIME + Protocol.SEP + getRemainingTime());
                 try {
                     Thread.sleep(1000);
                 } catch (InterruptedException e) {
                     return; // 단어 성공이나 턴 변경으로 타이머가 중단됨
                 }
-                remaining--;
+                if (tickTimer() <= 0) break;
             }
 
             if (timerRunning) {
@@ -239,6 +242,17 @@ public class Room {
         });
         timerThread.setDaemon(true); // 서버가 꺼질 때 타이머 때문에 프로세스가 남지 않게 한다
         timerThread.start();
+    }
+
+    // 남은 시간은 타이머 스레드와 아이템을 쓰는 사용자 스레드가 같이 바꾸므로 락 안에서 읽고 쓴다
+    private synchronized int getRemainingTime() {
+        return remainingTime;
+    }
+
+    // 1초 줄이고 남은 시간을 돌려준다. 이미 교체된 옛 타이머면 새 턴의 시간을 건드리지 않는다
+    private synchronized int tickTimer() {
+        if (Thread.currentThread() != timerThread) return 0;
+        return --remainingTime;
     }
 
     private void stopTimer() {
@@ -265,6 +279,74 @@ public class Room {
         }
 
         nextTurn();
+    }
+
+    // ===== 아이템 =====
+
+    // 게임 전에만 아이템을 고를 수 있다
+    public synchronized void selectItem(UserService user, String type) {
+        if (isGameStarted) {
+            user.writeOne(Protocol.ITEM_FAIL + Protocol.SEP + "게임 중에는 아이템을 바꿀 수 없습니다.");
+            return;
+        }
+        if (!type.equals(Protocol.ITEM_HEAL) && !type.equals(Protocol.ITEM_HINT) && !type.equals(Protocol.ITEM_HALVE)) {
+            return;
+        }
+        user.setItem(type);
+        user.writeOne(Protocol.ITEM_SET + Protocol.SEP + type);
+    }
+
+    // 게임 중 한 번 사용. 쓸 수 없는 상황이면 이유를 알려 주고 아이템은 남겨 둔다
+    public synchronized void useItem(UserService user) {
+        String failReason = checkItemUsable(user);
+        if (failReason == null) {
+            failReason = applyItem(user);
+        }
+        if (failReason != null) {
+            user.writeOne(Protocol.ITEM_FAIL + Protocol.SEP + failReason);
+            return;
+        }
+        user.setItemUsed(true);
+        broadcast(Protocol.ITEM_USED + Protocol.SEP + user.getUsername() + Protocol.SEP + user.getItem());
+    }
+
+    private String checkItemUsable(UserService user) {
+        if (!isGameStarted) return "게임 중에만 아이템을 쓸 수 있습니다.";
+        if (!user.isSurviving()) return "탈락해서 아이템을 쓸 수 없습니다.";
+        if (user.isItemUsed()) return "아이템은 한 판에 한 번만 쓸 수 있습니다.";
+        return null;
+    }
+
+    // 아이템 효과를 적용한다. 성공하면 null
+    private String applyItem(UserService user) {
+        boolean myTurn = users.get(currentTurnIndex) == user;
+        switch (user.getItem()) {
+            case Protocol.ITEM_HEAL -> {
+                if (user.getHp() >= startHp) return "체력이 이미 가득 차 있습니다.";
+                user.increaseHp();
+                broadcast(Protocol.HP + Protocol.SEP + user.getUsername() + Protocol.SEP + user.getHp());
+                broadcast(Protocol.CHAT + Protocol.SEP + "[아이템] " + user.getUsername() + "님이 해체 키트로 체력을 1 회복했습니다.");
+            }
+            case Protocol.ITEM_HINT -> {
+                if (!myTurn) return "탐지기는 내 차례에만 쓸 수 있습니다.";
+                char first = currentWord.isEmpty() ? 0 : currentWord.charAt(currentWord.length() - 1);
+                String hint = dictionary.findWord(first, usedWords);
+                if (hint == null) return "이어 갈 수 있는 단어를 찾지 못했습니다.";
+                user.writeOne(Protocol.HINT + Protocol.SEP + hint);
+                broadcast(Protocol.CHAT + Protocol.SEP + "[아이템] " + user.getUsername() + "님이 탐지기로 단어를 찾았습니다.");
+            }
+            case Protocol.ITEM_HALVE -> {
+                if (myTurn) return "심지 자르기는 상대 차례에만 쓸 수 있습니다.";
+                remainingTime = Math.max(1, remainingTime / 2);
+                broadcast(Protocol.TIME + Protocol.SEP + remainingTime);
+                broadcast(Protocol.CHAT + Protocol.SEP + "[아이템] " + user.getUsername() + "님이 "
+                        + users.get(currentTurnIndex).getUsername() + "님의 심지를 잘랐습니다! (남은 시간 절반)");
+            }
+            default -> {
+                return "알 수 없는 아이템입니다.";
+            }
+        }
+        return null;
     }
 
     // 살아있는 사람이 1명 이하가 되면 게임 종료

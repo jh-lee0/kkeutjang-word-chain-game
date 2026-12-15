@@ -55,7 +55,7 @@ public class CreateRoomDialog extends JDialog {
         root.add(form, BorderLayout.CENTER);
 
         JButton btnOk = Theme.button("만들기", Theme.PRIMARY);
-        JButton btnCancel = Theme.button("취소", Theme.SURFACE_LIGHT);
+        JButton btnCancel = Theme.button("취소", Theme.NEUTRAL);
         btnOk.setPreferredSize(new java.awt.Dimension(96, 40));
         btnCancel.setPreferredSize(new java.awt.Dimension(96, 40));
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));

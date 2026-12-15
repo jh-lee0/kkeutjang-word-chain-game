@@ -96,7 +96,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
         header.add(titles, BorderLayout.CENTER);
 
         lblWelcome.setFont(Theme.BODY_BOLD);
-        lblWelcome.setForeground(Theme.ACCENT);
+        lblWelcome.setForeground(Theme.PRIMARY_DARK);
         header.add(lblWelcome, BorderLayout.EAST);
         return header;
     }
@@ -133,7 +133,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
     }
 
     private JPanel buildButtons() {
-        JButton btnRefresh = Theme.button("새로고침", Theme.SURFACE_LIGHT);
+        JButton btnRefresh = Theme.button("새로고침", Theme.NEUTRAL);
         JButton btnCreate = Theme.button("방 만들기", Theme.PRIMARY);
         JButton btnJoin = Theme.button("입장", Theme.SUCCESS);
         for (JButton b : new JButton[]{btnRefresh, btnCreate, btnJoin}) {
@@ -243,7 +243,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
             super.getTableCellRendererComponent(table, value, selected, focus, row, column);
             setFont(Theme.BODY_BOLD);
             setBackground(Theme.SURFACE_LIGHT);
-            setForeground(Theme.ACCENT);
+            setForeground(Theme.TEXT);
             setHorizontalAlignment(column == 1 ? SwingConstants.LEFT : SwingConstants.CENTER);
             setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createMatteBorder(0, 0, 2, 0, Theme.PRIMARY),

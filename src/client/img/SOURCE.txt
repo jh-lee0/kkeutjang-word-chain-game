@@ -1,0 +1,5 @@
+게임에 쓴 그림 출처
+
+Noto Emoji (Google) 2D 그림
+https://github.com/googlefonts/noto-emoji
+라이선스: Apache License 2.0 (같은 폴더의 LICENSE-noto-emoji.txt)

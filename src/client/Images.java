@@ -138,9 +138,17 @@ public final class Images {
     // 이름마다 늘 같은 동물 얼굴이 나오게 한다 (모든 클라이언트에서 같음)
     private static final String[] AVATARS = {"dog", "cat", "rabbit", "fox", "bear", "panda", "tiger", "frog"};
 
-    public static String avatarFor(String name) {
-        int h = 0;
-        for (char c : name.toCharArray()) h = h * 31 + c;
-        return AVATARS[Math.floorMod(h, AVATARS.length)];
+    // 방 명단 순서대로 이름에 맞는 얼굴을 고르되, 이미 쓴 얼굴이면 다음 얼굴로 넘겨 같은 방에서 겹치지 않게 한다
+    public static String avatarFor(java.util.List<String> players, String name) {
+        boolean[] used = new boolean[AVATARS.length];
+        for (String p : players) {
+            int h = 0;
+            for (char c : p.toCharArray()) h = h * 31 + c;
+            int idx = Math.floorMod(h, AVATARS.length);
+            while (used[idx]) idx = (idx + 1) % AVATARS.length;
+            used[idx] = true;
+            if (p.equals(name)) return AVATARS[idx];
+        }
+        return AVATARS[0];
     }
 }

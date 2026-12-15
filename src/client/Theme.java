@@ -32,28 +32,29 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
 
 /**
  * 모든 화면이 같이 쓰는 색, 글꼴, 컴포넌트 스타일.
- * 테마: 폭탄 돌리기. 어두운 배경에 불꽃(주황)과 심지(노랑) 색을 강조색으로 쓴다.
+ * 테마: 폭탄 돌리기 (밝은 만화풍). 하늘색 배경에 흰 카드, 불꽃 주황을 강조색으로 쓴다.
  */
 public final class Theme {
     // 색상
-    public static final Color BACKGROUND = new Color(23, 24, 32);
-    public static final Color BACKGROUND_2 = new Color(44, 29, 38);    // 배경 그라데이션 아래쪽
-    public static final Color SURFACE = new Color(35, 37, 49);         // 카드 바탕
-    public static final Color SURFACE_LIGHT = new Color(48, 51, 66);   // 입력칸, 표 줄
-    public static final Color PRIMARY = new Color(255, 122, 26);       // 불꽃 주황
-    public static final Color PRIMARY_DARK = new Color(214, 92, 10);
-    public static final Color ACCENT = new Color(255, 200, 61);        // 심지 불꽃 노랑
-    public static final Color DANGER = new Color(255, 77, 94);
-    public static final Color SUCCESS = new Color(61, 214, 140);
-    public static final Color INFO = new Color(77, 163, 255);
-    public static final Color TEXT = new Color(243, 244, 248);
-    public static final Color TEXT_MUTED = new Color(150, 154, 170);
-    public static final Color BORDER = new Color(62, 65, 82);
-    public static final Color DISABLED_BUTTON = new Color(70, 73, 88);
+    public static final Color BACKGROUND = new Color(196, 228, 255);   // 하늘색
+    public static final Color BACKGROUND_2 = new Color(255, 232, 214); // 배경 그라데이션 아래쪽 (복숭아색)
+    public static final Color SURFACE = Color.WHITE;                   // 카드 바탕
+    public static final Color SURFACE_LIGHT = new Color(242, 245, 250); // 입력칸, 표 줄
+    public static final Color PRIMARY = new Color(255, 112, 20);       // 불꽃 주황
+    public static final Color PRIMARY_DARK = new Color(226, 88, 0);
+    public static final Color ACCENT = new Color(245, 166, 0);         // 심지 불꽃 노랑
+    public static final Color DANGER = new Color(240, 68, 82);
+    public static final Color SUCCESS = new Color(32, 184, 110);
+    public static final Color INFO = new Color(59, 130, 246);
+    public static final Color TEXT = new Color(43, 45, 66);
+    public static final Color TEXT_MUTED = new Color(122, 129, 148);
+    public static final Color BORDER = new Color(214, 220, 232);
+    public static final Color DISABLED_BUTTON = new Color(200, 205, 216);
+    public static final Color NEUTRAL = new Color(122, 136, 166);      // 보조 버튼 (새로고침, 취소 등)
 
     // 참가자 자리마다 쓰는 색 (0번 자리부터)
     public static final Color[] SEAT_COLORS = {
-            new Color(255, 122, 26), new Color(77, 163, 255), new Color(61, 214, 140), new Color(232, 99, 200)
+            new Color(255, 140, 60), new Color(80, 150, 255), new Color(46, 196, 130), new Color(236, 100, 190)
     };
 
     // 글꼴
@@ -323,10 +324,10 @@ public final class Theme {
             int w = getWidth(), h = getHeight();
             g2.setPaint(new GradientPaint(0, 0, BACKGROUND, 0, h, BACKGROUND_2));
             g2.fillRect(0, 0, w, h);
-            g2.setColor(new Color(255, 255, 255, 10));
-            for (int y = 12; y < h; y += 24) {
-                for (int x = ((y / 24) % 2) * 12 + 12; x < w; x += 24) {
-                    g2.fillOval(x, y, 3, 3);
+            g2.setColor(new Color(255, 255, 255, 110));
+            for (int y = 14; y < h; y += 28) {
+                for (int x = ((y / 28) % 2) * 14 + 14; x < w; x += 28) {
+                    g2.fillOval(x, y, 5, 5);
                 }
             }
             g2.dispose();

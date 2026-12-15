@@ -74,8 +74,11 @@ public final class Images {
     }
 
     // 가운데 좌표 기준으로 그리기
+    // 도트 테마: 모든 그림을 PIXEL_GRID 칸으로 뭉개서 그린다
+    private static final int PIXEL_GRID = 18;
+
     public static void draw(Graphics2D g, String name, double cx, double cy, int size) {
-        drawImage(g, get(name, size), cx, cy);
+        drawImage(g, pixel(name, PIXEL_GRID, size), cx, cy);
     }
 
     public static void drawPixel(Graphics2D g, String name, int grid, double cx, double cy, int size) {
@@ -88,7 +91,7 @@ public final class Images {
     }
 
     public static Icon icon(String name, int size) {
-        return imageIcon(get(name, size), size);
+        return imageIcon(pixel(name, PIXEL_GRID, size), size);
     }
 
     public static Icon pixelIcon(String name, int grid, int size) {

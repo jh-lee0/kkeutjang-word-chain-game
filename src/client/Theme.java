@@ -32,40 +32,51 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
 
 /**
  * 모든 화면이 같이 쓰는 색, 글꼴, 컴포넌트 스타일.
- * 테마: 폭탄 돌리기 (밝은 만화풍). 하늘색 배경에 흰 카드, 불꽃 주황을 강조색으로 쓴다.
+ * 테마: 폭탄 돌리기 (도트). 도트 글꼴, 각진 테두리, 픽셀로 뭉갠 그림을 쓴다.
  */
 public final class Theme {
-    // 색상
-    public static final Color BACKGROUND = new Color(196, 228, 255);   // 하늘색
-    public static final Color BACKGROUND_2 = new Color(255, 232, 214); // 배경 그라데이션 아래쪽 (복숭아색)
-    public static final Color SURFACE = Color.WHITE;                   // 카드 바탕
-    public static final Color SURFACE_LIGHT = new Color(242, 245, 250); // 입력칸, 표 줄
-    public static final Color PRIMARY = new Color(255, 112, 20);       // 불꽃 주황
-    public static final Color PRIMARY_DARK = new Color(226, 88, 0);
-    public static final Color ACCENT = new Color(245, 166, 0);         // 심지 불꽃 노랑
-    public static final Color DANGER = new Color(240, 68, 82);
-    public static final Color SUCCESS = new Color(32, 184, 110);
-    public static final Color INFO = new Color(59, 130, 246);
-    public static final Color TEXT = new Color(43, 45, 66);
-    public static final Color TEXT_MUTED = new Color(122, 129, 148);
-    public static final Color BORDER = new Color(214, 220, 232);
-    public static final Color DISABLED_BUTTON = new Color(200, 205, 216);
-    public static final Color NEUTRAL = new Color(122, 136, 166);      // 보조 버튼 (새로고침, 취소 등)
+    // 색상 (16색 도트 팔레트에서 골랐다)
+    public static final Color BACKGROUND = new Color(26, 28, 44);
+    public static final Color BACKGROUND_2 = new Color(41, 54, 111);
+    public static final Color SURFACE = new Color(51, 60, 87);
+    public static final Color SURFACE_LIGHT = new Color(38, 43, 68);
+    public static final Color PRIMARY = new Color(239, 125, 87);
+    public static final Color PRIMARY_DARK = new Color(177, 62, 83);
+    public static final Color ACCENT = new Color(255, 205, 117);
+    public static final Color DANGER = new Color(220, 70, 90);
+    public static final Color SUCCESS = new Color(56, 183, 100);
+    public static final Color INFO = new Color(65, 166, 246);
+    public static final Color TEXT = new Color(244, 244, 244);
+    public static final Color TEXT_MUTED = new Color(148, 176, 194);
+    public static final Color BORDER = new Color(15, 15, 27);          // 도트 외곽선
+    public static final Color DISABLED_BUTTON = new Color(86, 108, 134);
+    public static final Color NEUTRAL = new Color(59, 93, 201);
 
     // 참가자 자리마다 쓰는 색 (0번 자리부터)
     public static final Color[] SEAT_COLORS = {
-            new Color(255, 140, 60), new Color(80, 150, 255), new Color(46, 196, 130), new Color(236, 100, 190)
+            new Color(239, 125, 87), new Color(65, 166, 246), new Color(56, 183, 100), new Color(177, 62, 83)
     };
 
     // 글꼴
-    private static final String FONT_NAME = "맑은 고딕";
-    public static final Font LOGO = new Font(FONT_NAME, Font.BOLD, 46);
-    public static final Font TITLE = new Font(FONT_NAME, Font.BOLD, 26);
-    public static final Font HEADING = new Font(FONT_NAME, Font.BOLD, 16);
-    public static final Font BODY = new Font(FONT_NAME, Font.PLAIN, 13);
-    public static final Font BODY_BOLD = new Font(FONT_NAME, Font.BOLD, 13);
-    public static final Font SMALL = new Font(FONT_NAME, Font.BOLD, 11);
-    public static final Font WORD = new Font(FONT_NAME, Font.BOLD, 34);
+    // 갈무리 도트 글꼴 (client/font 폴더). 읽지 못하면 맑은 고딕으로 대신한다
+    private static final Font PIXEL = loadFont("Galmuri14.ttf");
+    private static final Font PIXEL_BOLD = loadFont("Galmuri11-Bold.ttf");
+    public static final Font LOGO = PIXEL_BOLD.deriveFont(55f);
+    public static final Font TITLE = PIXEL_BOLD.deriveFont(22f);
+    public static final Font HEADING = PIXEL.deriveFont(14f);
+    public static final Font BODY = PIXEL.deriveFont(14f);
+    public static final Font BODY_BOLD = PIXEL.deriveFont(14f);
+    public static final Font SMALL = PIXEL_BOLD.deriveFont(11f);
+    public static final Font WORD = PIXEL_BOLD.deriveFont(44f);
+
+    private static Font loadFont(String file) {
+        try (java.io.InputStream in = Theme.class.getResourceAsStream("font/" + file)) {
+            if (in != null) return Font.createFont(Font.TRUETYPE_FONT, in);
+        } catch (Exception e) {
+            System.out.println("글꼴을 읽지 못했습니다: " + file);
+        }
+        return new Font("맑은 고딕", Font.BOLD, 12);
+    }
 
     private Theme() {}
 
@@ -92,7 +103,7 @@ public final class Theme {
         f.setSelectionColor(PRIMARY_DARK);
         f.setSelectedTextColor(Color.WHITE);
         f.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER), BorderFactory.createEmptyBorder(2, 10, 2, 10)));
+                BorderFactory.createLineBorder(BORDER, 3), BorderFactory.createEmptyBorder(0, 8, 0, 8)));
         return f;
     }
 
@@ -201,18 +212,39 @@ public final class Theme {
         });
     }
 
-    // 그림을 부드럽게 그리도록 설정한 Graphics2D (다 쓰면 dispose)
+    // 도트 느낌: 가장자리를 부드럽게 하지 않고 픽셀 그대로 그리는 Graphics2D (다 쓰면 dispose)
     public static Graphics2D smooth(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
         g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         return g2;
+    }
+
+    /** 도트 상자: 채운 사각형에 검은 외곽선, 위·왼쪽 밝은 선, 아래·오른쪽 어두운 선 (눌리면 반대) */
+    public static void pixelBox(Graphics2D g, int x, int y, int w, int h, Color fill, boolean pressed) {
+        g.setColor(BORDER);
+        g.fillRect(x, y, w, h);
+        g.setColor(fill);
+        g.fillRect(x + 3, y + 3, w - 6, h - 6);
+        Color light = brighter(brighter(fill)), dark = fill.darker();
+        g.setColor(pressed ? dark : light);
+        g.fillRect(x + 3, y + 3, w - 6, 3);
+        g.fillRect(x + 3, y + 3, 3, h - 6);
+        g.setColor(pressed ? light : dark);
+        g.fillRect(x + 3, y + h - 6, w - 6, 3);
+        g.fillRect(x + w - 6, y + 3, 3, h - 6);
     }
 
     public static Color brighter(Color c) {
         return new Color(Math.min(255, c.getRed() + 30), Math.min(255, c.getGreen() + 30),
                 Math.min(255, c.getBlue() + 30), c.getAlpha());
+    }
+
+    public static Color mix(Color a, Color b, float t) {
+        return new Color((int) (a.getRed() + (b.getRed() - a.getRed()) * t),
+                (int) (a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+                (int) (a.getBlue() + (b.getBlue() - a.getBlue()) * t));
     }
 
     public static Color alpha(Color c, int alpha) {
@@ -271,15 +303,13 @@ public final class Theme {
             else if (hover) fill = brighter(color);
             else fill = color;
             int w = getWidth(), h = getHeight();
-            g2.setPaint(new GradientPaint(0, 0, brighter(fill), 0, h, fill));
-            g2.fillRoundRect(0, 0, w, h, 14, 14);
+            pixelBox(g2, 0, 0, w, h, fill, getModel().isPressed());
             if (outline != null) {
                 g2.setColor(outline);
-                g2.setStroke(new BasicStroke(3f));
-                g2.drawRoundRect(1, 1, w - 3, h - 3, 14, 14);
-            } else {
-                g2.setColor(new Color(255, 255, 255, 40));
-                g2.drawRoundRect(0, 0, w - 1, h - 1, 14, 14);
+                g2.fillRect(0, 0, w, 3);
+                g2.fillRect(0, h - 3, w, 3);
+                g2.fillRect(0, 0, 3, h);
+                g2.fillRect(w - 3, 0, 3, h);
             }
             g2.dispose();
             setForeground(isEnabled() ? Color.WHITE : TEXT_MUTED);
@@ -301,13 +331,7 @@ public final class Theme {
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = smooth(g);
-            int w = getWidth(), h = getHeight();
-            g2.setColor(fill);
-            g2.fillRoundRect(0, 0, w - 1, h - 1, 18, 18);
-            if (line != null) {
-                g2.setColor(line);
-                g2.drawRoundRect(0, 0, w - 1, h - 1, 18, 18);
-            }
+            pixelBox(g2, 0, 0, getWidth(), getHeight(), fill, false);
             g2.dispose();
         }
     }
@@ -322,13 +346,19 @@ public final class Theme {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = smooth(g);
             int w = getWidth(), h = getHeight();
-            g2.setPaint(new GradientPaint(0, 0, BACKGROUND, 0, h, BACKGROUND_2));
-            g2.fillRect(0, 0, w, h);
-            g2.setColor(new Color(255, 255, 255, 110));
-            for (int y = 14; y < h; y += 28) {
-                for (int x = ((y / 28) % 2) * 14 + 14; x < w; x += 28) {
-                    g2.fillOval(x, y, 5, 5);
-                }
+            // 계단처럼 끊어지는 그라데이션 (도트 하늘)
+            int bands = 8;
+            for (int i = 0; i < bands; i++) {
+                float t = i / (float) (bands - 1);
+                g2.setColor(mix(BACKGROUND, BACKGROUND_2, t));
+                g2.fillRect(0, h * i / bands, w, h / bands + 1);
+            }
+            // 반짝이는 별 (위치는 고정, 4x4 도트)
+            java.util.Random r = new java.util.Random(42);
+            for (int i = 0; i < w * h / 9000; i++) {
+                int x = r.nextInt(Math.max(1, w)) / 4 * 4, y = r.nextInt(Math.max(1, h)) / 4 * 4;
+                g2.setColor(new Color(255, 255, 255, 40 + r.nextInt(80)));
+                g2.fillRect(x, y, r.nextInt(3) == 0 ? 4 : 2, r.nextInt(3) == 0 ? 4 : 2);
             }
             g2.dispose();
         }

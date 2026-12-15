@@ -34,7 +34,7 @@ public class LoginFrame extends JFrame {
     public LoginFrame() {
         setTitle("끝장 - 접속");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(420, 600);
+        setSize(420, 640);
         setLocationRelativeTo(null);
         setResizable(false);
 
@@ -67,7 +67,7 @@ public class LoginFrame extends JFrame {
 
         JLabel title = Theme.label("끝장", Theme.LOGO, Theme.PRIMARY);
         title.setHorizontalAlignment(SwingConstants.CENTER);
-        JLabel subtitle = Theme.label("폭탄 돌리기 끝말잇기 (2~4인)", Theme.BODY_BOLD, Theme.PRIMARY_DARK);
+        JLabel subtitle = Theme.label("폭탄 돌리기 끝말잇기 (2~4인)", Theme.BODY_BOLD, Theme.ACCENT);
         subtitle.setHorizontalAlignment(SwingConstants.CENTER);
         JPanel texts = new JPanel(new BorderLayout(0, 2));
         texts.setOpaque(false);

@@ -96,7 +96,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
         header.add(titles, BorderLayout.CENTER);
 
         lblWelcome.setFont(Theme.BODY_BOLD);
-        lblWelcome.setForeground(Theme.PRIMARY_DARK);
+        lblWelcome.setForeground(Theme.ACCENT);
         header.add(lblWelcome, BorderLayout.EAST);
         return header;
     }
@@ -117,7 +117,8 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
         roomTable.getTableHeader().setDefaultRenderer(new HeaderRenderer());
         roomTable.setDefaultRenderer(Object.class, new RoomCellRenderer());
         roomTable.getColumnModel().getColumn(0).setMaxWidth(60);
-        roomTable.getColumnModel().getColumn(1).setPreferredWidth(260);
+        roomTable.getColumnModel().getColumn(1).setPreferredWidth(220);
+        roomTable.getColumnModel().getColumn(2).setPreferredWidth(150);
 
         // 방을 더블클릭하면 입장
         roomTable.addMouseListener(new MouseAdapter() {

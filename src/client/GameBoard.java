@@ -7,11 +7,9 @@ import java.awt.Composite;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Shape;
-import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
@@ -170,21 +168,21 @@ public class GameBoard extends JComponent {
     // 제시어판 + 타이머 막대 + 차례 안내
     private void drawPlate(Graphics2D g, int w, long now) {
         int px = (w - PLATE_W) / 2, py = 12;
-        RoundRectangle2D plate = new RoundRectangle2D.Double(px, py, PLATE_W, PLATE_H, 28, 28);
+        RoundRectangle2D plate = box(px, py, PLATE_W, PLATE_H, 28, 28);
         shadow(g, plate);
         g.setColor(Theme.SURFACE);
         g.fill(plate);
         g.setStroke(new BasicStroke(4f));
         g.setColor(running ? Theme.PRIMARY : Theme.BORDER);
-        g.draw(new RoundRectangle2D.Double(px + 2, py + 2, PLATE_W - 4, PLATE_H - 4, 26, 26));
+        g.draw(box(px + 2, py + 2, PLATE_W - 4, PLATE_H - 4, 26, 26));
         g.setStroke(new BasicStroke(1f));
 
         // 왼쪽 위 작은 머리표
         g.setColor(running ? Theme.PRIMARY : Theme.TEXT_MUTED);
-        g.fill(new RoundRectangle2D.Double(px + 18, py - 10, 64, 22, 12, 12));
+        g.fill(box(px + 18, py - 10, 64, 22, 12, 12));
         drawCentered(g, "제시어", Theme.SMALL, Color.WHITE, px + 50, py + 5);
 
-        g.setFont(Theme.WORD.deriveFont(42f));
+        g.setFont(Theme.WORD);
         FontMetrics fm = g.getFontMetrics();
         int textW = fm.stringWidth(word);
         int tx = (w - textW) / 2, ty = py + (PLATE_H + fm.getAscent() - fm.getDescent()) / 2;
@@ -202,13 +200,13 @@ public class GameBoard extends JComponent {
         // 타이머 막대: 줄어드는 막대 끝을 불꽃이 따라간다
         int bx = px + 20, by = py + PLATE_H + 14, bw = PLATE_W - 40, bh = 12;
         g.setColor(new Color(0, 0, 0, 25));
-        g.fill(new RoundRectangle2D.Double(bx, by, bw, bh, bh, bh));
+        g.fill(box(bx, by, bw, bh, bh, bh));
         if (running) {
             double ratio = timeRatio(now);
             Color c = ratio > 0.5 ? Theme.SUCCESS : ratio > 0.25 ? Theme.ACCENT : Theme.DANGER;
             double fillW = Math.max(bh, bw * ratio);
-            g.setPaint(new GradientPaint(bx, 0, Theme.brighter(c), bx + bw, 0, c));
-            g.fill(new RoundRectangle2D.Double(bx, by, fillW, bh, bh, bh));
+            g.setColor(c);
+            g.fill(box(bx, by, fillW, bh, bh, bh));
             double flicker = 1 + 0.12 * Math.sin(now / 50.0);
             Images.draw(g, "fire", bx + fillW, by + bh / 2.0 - 8, (int) (30 * flicker) / 2 * 2);
         }
@@ -235,10 +233,10 @@ public class GameBoard extends JComponent {
         // 차례인 카드는 위로 살짝 떠오른다
         lift[i] += ((turn ? 14 : 0) - lift[i]) * 0.2;
         double x = cx - CARD_W / 2.0, y = cardTop(h) - lift[i];
-        RoundRectangle2D card = new RoundRectangle2D.Double(x, y, CARD_W, CARD_H, 22, 22);
+        RoundRectangle2D card = box(x, y, CARD_W, CARD_H, 22, 22);
 
         if (!filled) {
-            g.setColor(new Color(255, 255, 255, 110));
+            g.setColor(new Color(255, 255, 255, 18));
             g.fill(card);
             g.setColor(Theme.BORDER);
             g.setStroke(new BasicStroke(2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1f, new float[]{7f, 6f}, 0f));
@@ -253,12 +251,12 @@ public class GameBoard extends JComponent {
         Color seatColor = out ? new Color(170, 174, 186) : Theme.SEAT_COLORS[i];
 
         shadow(g, card);
-        g.setColor(out ? new Color(236, 238, 242) : Theme.SURFACE);
+        g.setColor(out ? new Color(38, 40, 54) : Theme.SURFACE);
         g.fill(card);
         // 위쪽 색 띠
         Shape oldClip = g.getClip();
         g.clip(card);
-        g.setPaint(new GradientPaint(0, (float) y, Theme.brighter(seatColor), 0, (float) (y + 46), seatColor));
+        g.setColor(seatColor);
         g.fillRect((int) x, (int) y, CARD_W, 46);
         g.setClip(oldClip);
         g.setStroke(new BasicStroke(turn ? 4f : 1.5f));
@@ -268,11 +266,11 @@ public class GameBoard extends JComponent {
 
         // 얼굴: 띠에 걸친 흰 원 안에 동물
         double ay = y + 50;
-        g.setColor(Color.WHITE);
-        g.fill(new Ellipse2D.Double(cx - 36, ay - 36, 72, 72));
+        g.setColor(new Color(26, 28, 44));
+        g.fill(box(cx - 36, ay - 36, 72, 72));
         g.setColor(seatColor);
         g.setStroke(new BasicStroke(3f));
-        g.draw(new Ellipse2D.Double(cx - 36, ay - 36, 72, 72));
+        g.draw(box(cx - 36, ay - 36, 72, 72));
         g.setStroke(new BasicStroke(1f));
         Composite oc = g.getComposite();
         if (out) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
@@ -287,7 +285,7 @@ public class GameBoard extends JComponent {
 
         if (out) {
             g.setColor(Theme.DANGER);
-            g.fill(new RoundRectangle2D.Double(cx - 34, y + 128, 68, 26, 13, 13));
+            g.fill(box(cx - 34, y + 128, 68, 26, 13, 13));
             drawCentered(g, "탈락", Theme.BODY_BOLD, Color.WHITE, cx, y + 146);
         } else {
             int size = 22, gap = 4;
@@ -305,7 +303,7 @@ public class GameBoard extends JComponent {
         g.setFont(Theme.SMALL);
         int tw = g.getFontMetrics().stringWidth(text);
         g.setColor(bg);
-        g.fill(new RoundRectangle2D.Double(x, y, tw + 12, 18, 10, 10));
+        g.fill(box(x, y, tw + 12, 18, 10, 10));
         g.setColor(fg);
         g.drawString(text, (float) (x + 6), (float) (y + 13));
     }
@@ -335,12 +333,12 @@ public class GameBoard extends JComponent {
         if (danger) {
             double pulse = 0.5 + 0.5 * Math.sin(now / 90.0);
             g.setColor(Theme.alpha(Theme.DANGER, (int) (90 * pulse)));
-            g.fill(new Ellipse2D.Double(bombX - 42, ty - 42, 84, 84));
+            g.fill(box(bombX - 42, ty - 42, 84, 84));
         }
         Images.draw(g, "bomb", bombX + shake, ty, size);
         if (running) {
-            g.setColor(danger ? Theme.DANGER : Theme.TEXT);
-            g.fill(new Ellipse2D.Double(bombX + 12, ty + 6, 28, 28));
+            g.setColor(danger ? Theme.DANGER : Theme.BORDER);
+            g.fill(box(bombX + 12, ty + 6, 28, 28));
             drawCentered(g, String.valueOf(remaining), Theme.BODY_BOLD, Color.WHITE, bombX + 26, ty + 25);
         }
     }
@@ -353,7 +351,7 @@ public class GameBoard extends JComponent {
         g.setColor(Theme.alpha(Theme.PRIMARY, (int) (160 * (1 - ep))));
         g.setStroke(new BasicStroke(6f));
         double r = 40 + 160 * ep;
-        g.draw(new Ellipse2D.Double(cx - r, cy - r, r * 2, r * 2));
+        g.draw(box(cx - r, cy - r, r * 2, r * 2));
         g.setStroke(new BasicStroke(1f));
         if (ep < 0.8) {
             int size = (int) (70 + 150 * Math.min(1, ep * 3)) / 10 * 10; // 10px 단위로 맞춰 줄인 그림을 재사용
@@ -361,7 +359,7 @@ public class GameBoard extends JComponent {
             g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
             Images.draw(g, "boom", cx, cy, size);
             g.setComposite(oc);
-            drawOutlined(g, "펑!", Theme.WORD.deriveFont(44f), Color.WHITE, cx, cy + 16, (int) (255 * a));
+            drawOutlined(g, "펑!", Theme.WORD, Color.WHITE, cx, cy + 16, (int) (255 * a));
         }
     }
 
@@ -378,7 +376,7 @@ public class GameBoard extends JComponent {
             }
             double y = cardTop(h) - lift[idx] - 8 - 40 * t;   // 카드 위쪽에서 떠오른다
             int a = (int) (255 * Math.min(1, (1 - t) * 2));
-            drawOutlined(g, p.text(), Theme.HEADING.deriveFont(22f), Theme.alpha(p.color(), a), cardCenterX(idx, w), y, a);
+            drawOutlined(g, p.text(), Theme.TITLE, Theme.alpha(p.color(), a), cardCenterX(idx, w), y, a);
         }
     }
 
@@ -416,17 +414,17 @@ public class GameBoard extends JComponent {
         tail.lineTo(cx + 8, by + bh - 1);
         tail.closePath();
 
-        RoundRectangle2D body = new RoundRectangle2D.Double(bx, by, bw, bh, 18, 18);
+        RoundRectangle2D body = box(bx, by, bw, bh, 18, 18);
         g.setColor(Theme.alpha(new Color(40, 50, 80), alpha / 5));
-        g.fill(new RoundRectangle2D.Double(bx + 2, by + 3, bw, bh, 18, 18));
-        g.setColor(Theme.alpha(Color.WHITE, alpha));
+        g.fill(box(bx + 2, by + 3, bw, bh, 18, 18));
+        g.setColor(Theme.alpha(new Color(244, 244, 244), alpha));
         g.fill(body);
         g.fill(tail);
         g.setColor(Theme.alpha(Theme.PRIMARY, alpha));
         g.setStroke(new BasicStroke(2f));
         g.draw(body);
         g.setStroke(new BasicStroke(1f));
-        g.setColor(Theme.alpha(Theme.TEXT, alpha));
+        g.setColor(Theme.alpha(new Color(26, 28, 44), alpha));
         for (int i = 0; i < lines.size(); i++) {
             g.drawString(lines.get(i), (float) (bx + 12), (float) (by + 7 + fm.getAscent() + i * lineH));
         }
@@ -459,18 +457,26 @@ public class GameBoard extends JComponent {
         int tw = g.getFontMetrics().stringWidth(text);
         double bw = Math.max(260, tw + 120), bh = 74;
         double bx = (w - bw) / 2, by = (cardTop(h) + 130) / 2.0 - bh / 2;
-        RoundRectangle2D box = new RoundRectangle2D.Double(bx, by, bw, bh, 30, 30);
+        RoundRectangle2D box = box(bx, by, bw, bh, 30, 30);
         shadow(g, box);
-        g.setPaint(new GradientPaint(0, (float) by, new Color(255, 214, 102), 0, (float) (by + bh), new Color(255, 160, 40)));
+        g.setColor(Theme.PRIMARY);
         g.fill(box);
         Images.draw(g, "trophy", bx + 44, by + bh / 2, 46);
         drawOutlined(g, text, Theme.TITLE, Color.WHITE, bx + bw / 2 + 20, by + bh / 2 + 10, 255);
     }
 
+    // 도트 테마: 둥근 모양 대신 4px 칸에 맞춘 각진 사각형
+    private static RoundRectangle2D box(double x, double y, double w, double h) {
+        return new RoundRectangle2D.Double(Math.round(x / 2) * 2, Math.round(y / 2) * 2, Math.round(w / 2) * 2, Math.round(h / 2) * 2, 0, 0);
+    }
+
+    private static RoundRectangle2D box(double x, double y, double w, double h, double a, double b) {
+        return box(x, y, w, h);
+    }
+
     private static void shadow(Graphics2D g, RoundRectangle2D r) {
-        g.setColor(new Color(40, 60, 110, 28));
-        g.fill(new RoundRectangle2D.Double(r.getX() + 2, r.getY() + 5, r.getWidth(), r.getHeight(),
-                r.getArcWidth(), r.getArcHeight()));
+        g.setColor(Theme.BORDER);
+        g.fill(box(r.getX() + 4, r.getY() + 4, r.getWidth(), r.getHeight()));
     }
 
     // 진한 테두리를 두른 글자 (어떤 배경 위에서도 잘 보이게)

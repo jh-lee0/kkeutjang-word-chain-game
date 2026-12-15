@@ -141,7 +141,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     private JPanel buildControls() {
         JPanel controls = Theme.card();
         controls.setLayout(new BorderLayout(0, 8));
-        controls.setPreferredSize(new Dimension(470, 0));
+        controls.setPreferredSize(new Dimension(510, 0));
 
         JPanel chainCard = new JPanel(new BorderLayout(12, 0));
         chainCard.setOpaque(false);
@@ -175,7 +175,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             String type = ITEM_TYPES[i];
             Theme.RoundButton b = Theme.button(Art.itemName(type), Theme.NEUTRAL);
             b.setIcon(Images.icon(type.toLowerCase(), 24));
-            b.setIconTextGap(8);
+            b.setIconTextGap(4);
             b.setToolTipText(Art.itemDescription(type));
             b.setPreferredSize(new Dimension(138, 40));
             b.addActionListener(e -> onItemButton(type));
@@ -385,7 +385,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         currentTurn = "";
         board.setWinner(winner);
         board.setHeader("게임 종료", false,
-                winner.equals(username) ? "축하합니다! 최후의 1인입니다" : "최후의 승자: " + winner, Theme.PRIMARY_DARK);
+                winner.equals(username) ? "축하합니다! 최후의 1인입니다" : "최후의 승자: " + winner, Theme.ACCENT);
         Sound.win();
         refreshBoard();
         updateControls();
@@ -435,7 +435,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             boolean selected = ITEM_TYPES[i].equals(myItem);
             Theme.RoundButton b = itemButtons[i];
             b.setColor(selected ? Theme.PRIMARY : Theme.NEUTRAL);
-            b.setOutline(selected && !(gameRunning && itemUsed) ? Theme.PRIMARY_DARK : null);
+            b.setOutline(selected && !(gameRunning && itemUsed) ? Theme.ACCENT : null);
             b.setEnabled(gameRunning ? selected && !itemUsed && alive : true);
         }
 

@@ -338,8 +338,15 @@ public final class Theme {
 
     /** 창 전체 배경: 위에서 아래로 어두운 그라데이션과 옅은 점 무늬 */
     public static class BackgroundPanel extends JPanel {
+        private final boolean scenic;   // true면 밤 마을 무대 그림을 깐다 (로그인, 로비)
+
         public BackgroundPanel(LayoutManager layout) {
+            this(layout, false);
+        }
+
+        public BackgroundPanel(LayoutManager layout, boolean scenic) {
             super(layout);
+            this.scenic = scenic;
         }
 
         @Override
@@ -359,6 +366,12 @@ public final class Theme {
                 int x = r.nextInt(Math.max(1, w)) / 4 * 4, y = r.nextInt(Math.max(1, h)) / 4 * 4;
                 g2.setColor(new Color(255, 255, 255, 40 + r.nextInt(80)));
                 g2.fillRect(x, y, r.nextInt(3) == 0 ? 4 : 2, r.nextInt(3) == 0 ? 4 : 2);
+            }
+            if (scenic) {
+                int scale = Math.max(3, (int) Math.ceil(h / 112.0));
+                Images.drawBackground(g2, "stage", w, h, scale);
+                g2.setColor(new Color(26, 28, 44, 90)); // 글자가 잘 보이게 살짝 어둡게
+                g2.fillRect(0, 0, w, h);
             }
             g2.dispose();
         }

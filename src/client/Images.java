@@ -14,8 +14,8 @@ import javax.imageio.ImageIO;
 import javax.swing.Icon;
 
 /**
- * client/img 폴더의 그림을 불러와 크기별로 저장해 두고 그린다.
- * 같은 크기를 매 화면마다 다시 줄이지 않도록, 한 번 줄인 그림은 cache에 보관한다.
+ * client/img 폴더의 도트 그림을 불러와 정수 배율로 키워 그린다.
+ * 도트가 뭉개지지 않도록 가장 가까운 픽셀 방식으로 키우고, 키운 그림은 cache에 보관해 다시 쓴다.
  * 그림 파일이 없으면 아무것도 그리지 않는다 (게임 진행에는 영향 없음).
  */
 public final class Images {
@@ -37,36 +37,17 @@ public final class Images {
         return img;
     }
 
-    // size x size 크기로 부드럽게 줄인 그림
-    public static BufferedImage get(String name, int size) {
-        String key = name + "@" + size;
-        if (scaled.containsKey(key)) return scaled.get(key);
-        BufferedImage src = get(name);
-        BufferedImage out = src == null ? null : smoothScale(src, size);
-        scaled.put(key, out);
-        return out;
-    }
-
-    // 도트 느낌: grid x grid 칸으로 뭉갠 뒤 size 크기로 칸을 그대로 키운다
-    public static BufferedImage pixel(String name, int grid, int size) {
-        String key = name + "#" + grid + "@" + size;
+    // scale배로 키운 그림 (픽셀 하나가 scale x scale 칸이 된다)
+    public static BufferedImage get(String name, int scale) {
+        String key = name + "@" + scale;
         if (scaled.containsKey(key)) return scaled.get(key);
         BufferedImage src = get(name);
         BufferedImage out = null;
         if (src != null) {
-            BufferedImage small = smoothScale(src, grid);
-            // 반투명 가장자리는 없애서 칸 경계가 또렷하게 보이게 한다
-            for (int y = 0; y < grid; y++) {
-                for (int x = 0; x < grid; x++) {
-                    int argb = small.getRGB(x, y);
-                    int a = argb >>> 24;
-                    small.setRGB(x, y, a < 110 ? 0 : (argb | 0xFF000000));
-                }
-            }
-            out = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+            out = new BufferedImage(src.getWidth() * scale, src.getHeight() * scale, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = out.createGraphics();
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-            g.drawImage(small, 0, 0, size, size, null);
+            g.drawImage(src, 0, 0, out.getWidth(), out.getHeight(), null);
             g.dispose();
         }
         scaled.put(key, out);
@@ -74,31 +55,33 @@ public final class Images {
     }
 
     // 가운데 좌표 기준으로 그리기
-    // 도트 테마: 모든 그림을 PIXEL_GRID 칸으로 뭉개서 그린다
-    private static final int PIXEL_GRID = 18;
-
-    public static void draw(Graphics2D g, String name, double cx, double cy, int size) {
-        drawImage(g, pixel(name, PIXEL_GRID, size), cx, cy);
-    }
-
-    public static void drawPixel(Graphics2D g, String name, int grid, double cx, double cy, int size) {
-        drawImage(g, pixel(name, grid, size), cx, cy);
-    }
-
-    private static void drawImage(Graphics2D g, BufferedImage img, double cx, double cy) {
+    public static void draw(Graphics2D g, String name, double cx, double cy, int scale) {
+        BufferedImage img = get(name, scale);
         if (img == null) return;
         g.drawImage(img, (int) Math.round(cx - img.getWidth() / 2.0), (int) Math.round(cy - img.getHeight() / 2.0), null);
     }
 
-    public static Icon icon(String name, int size) {
-        return imageIcon(pixel(name, PIXEL_GRID, size), size);
+    // 왼쪽 위 좌표 기준으로 그리기
+    public static void drawAt(Graphics2D g, String name, double x, double y, int scale) {
+        BufferedImage img = get(name, scale);
+        if (img != null) g.drawImage(img, (int) Math.round(x), (int) Math.round(y), null);
     }
 
-    public static Icon pixelIcon(String name, int grid, int size) {
-        return imageIcon(pixel(name, grid, size), size);
+    // 배경 그림을 아래쪽에 붙여 가로로 이어 붙인다 (창이 넓어도 빈 곳이 없게)
+    public static void drawBackground(Graphics2D g, String name, int w, int h, int scale) {
+        BufferedImage img = get(name, scale);
+        if (img == null) return;
+        int y = h - img.getHeight();
+        int x0 = (w - img.getWidth()) / 2;
+        while (x0 > 0) x0 -= img.getWidth();
+        for (int x = x0; x < w; x += img.getWidth()) {
+            g.drawImage(img, x, y, null);
+        }
     }
 
-    private static Icon imageIcon(BufferedImage img, int size) {
+    public static Icon icon(String name, int scale) {
+        BufferedImage img = get(name, scale);
+        int w = img == null ? 0 : img.getWidth(), h = img == null ? 0 : img.getHeight();
         return new Icon() {
             @Override
             public void paintIcon(Component c, Graphics g, int x, int y) {
@@ -107,51 +90,13 @@ public final class Images {
 
             @Override
             public int getIconWidth() {
-                return size;
+                return w;
             }
 
             @Override
             public int getIconHeight() {
-                return size;
+                return h;
             }
         };
-    }
-
-    // 크게 한 번에 줄이면 거칠어지므로 절반씩 여러 번 줄인다
-    private static BufferedImage smoothScale(BufferedImage src, int size) {
-        BufferedImage cur = src;
-        int w = src.getWidth();
-        while (w / 2 >= size) {
-            w /= 2;
-            cur = resize(cur, w);
-        }
-        return resize(cur, size);
-    }
-
-    private static BufferedImage resize(BufferedImage src, int size) {
-        BufferedImage out = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = out.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-        g.drawImage(src, 0, 0, size, size, null);
-        g.dispose();
-        return out;
-    }
-
-    // 이름마다 늘 같은 동물 얼굴이 나오게 한다 (모든 클라이언트에서 같음)
-    private static final String[] AVATARS = {"dog", "cat", "rabbit", "fox", "bear", "panda", "tiger", "frog"};
-
-    // 방 명단 순서대로 이름에 맞는 얼굴을 고르되, 이미 쓴 얼굴이면 다음 얼굴로 넘겨 같은 방에서 겹치지 않게 한다
-    public static String avatarFor(java.util.List<String> players, String name) {
-        boolean[] used = new boolean[AVATARS.length];
-        for (String p : players) {
-            int h = 0;
-            for (char c : p.toCharArray()) h = h * 31 + c;
-            int idx = Math.floorMod(h, AVATARS.length);
-            while (used[idx]) idx = (idx + 1) % AVATARS.length;
-            used[idx] = true;
-            if (p.equals(name)) return AVATARS[idx];
-        }
-        return AVATARS[0];
     }
 }

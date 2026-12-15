@@ -10,8 +10,6 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Shape;
-import java.awt.geom.Path2D;
-import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -22,17 +20,24 @@ import javax.swing.JComponent;
 import javax.swing.Timer;
 
 /**
- * 게임판 그림. 위에는 제시어판과 타이머(타들어 가는 심지), 아래에는 참가자 카드 4장이 한 줄로 있다.
- * 차례인 사람의 카드 위로 폭탄이 넘어가고, 시간이 다 되면 그 카드에서 폭발한다.
+ * 게임판 그림 (도트). 밤 마을 무대 위에 참가자 캐릭터 4명이 서 있고, 위에는 제시어판과 타이머가 있다.
+ *
+ * 캐릭터 동작
+ * - 평소에는 정면을 보고 서 있다.
+ * - 차례가 오면 앞사람이 던진 폭탄이 포물선을 그리며 날아오고, 받은 사람은 머리 위로 폭탄을 든다.
+ * - 남은 시간이 줄수록 표정이 평온 → 초조(땀) → 패닉(눈이 커지고 몸이 떨림)으로 바뀐다.
+ * - 시간이 다 되면 폭발하고 잠시 그을린 모습이 된다. 체력이 0이면 유령, 이기면 만세.
  *
  * 게임 상태는 GameClient가 서버 메시지를 받을 때 setter로 넣어 주고,
  * 여기서는 그 상태를 1초에 30번 다시 그려 애니메이션을 만든다.
  */
 public class GameBoard extends JComponent {
     private static final int MAX_SEATS = 4;
-    private static final int PLATE_W = 600, PLATE_H = 92;
-    private static final int CARD_W = 200, CARD_H = 168;
-    private static final long EXPLOSION_MS = 1000;
+    private static final int SLOT_W = 200;
+    private static final int PLATE_W = 560, PLATE_H = 78;
+    private static final long FLIGHT_MS = 550;      // 폭탄이 날아가는 시간
+    private static final long BOOM_FRAME_MS = 170;  // 폭발 그림 한 장이 보이는 시간
+    private static final long BURNT_MS = 1800;      // 폭발 후 그을린 모습으로 있는 시간
     private static final long BUBBLE_MS = 3500;
     private static final long POPUP_MS = 1300;
 
@@ -55,10 +60,11 @@ public class GameBoard extends JComponent {
     private Color subColor = Theme.TEXT_MUTED;
 
     // 애니메이션 상태
-    private double bombX = Double.NaN;
-    private final double[] lift = new double[MAX_SEATS];   // 차례인 카드가 살짝 올라오는 정도
+    private int flightFrom = -1;     // 폭탄을 던진 자리 (-1이면 하늘에서 떨어짐)
+    private long flightStart = 0;
     private String explodeName = null;
     private long explodeAt = 0;
+    private final Map<String, Long> burntUntil = new HashMap<>();
     private final Map<String, Bubble> bubbles = new HashMap<>();
     private final List<Popup> popups = new ArrayList<>();
     private final Timer frameTimer = new Timer(33, e -> repaint()); // 약 30fps
@@ -70,7 +76,7 @@ public class GameBoard extends JComponent {
         this.timeLimit = timeLimit;
         this.maxHp = maxHp;
         this.remaining = timeLimit;
-        setPreferredSize(new Dimension(1000, 430));
+        setPreferredSize(new Dimension(1000, 440));
     }
 
     @Override
@@ -93,7 +99,19 @@ public class GameBoard extends JComponent {
         this.me = me;
     }
 
+    // 차례가 바뀌면 앞사람 자리에서 새 사람 자리로 폭탄을 던진다
     public void setState(String currentTurn, boolean running) {
+        long now = System.currentTimeMillis();
+        if (running && !currentTurn.equals(this.currentTurn)) {
+            boolean justExploded = explodeName != null && now - explodeAt < 400;
+            if (!this.running || justExploded) {
+                flightFrom = -1;                                // 첫 턴이나 폭발 직후에는 하늘에서 새 폭탄이 떨어진다
+                flightStart = justExploded ? explodeAt + 700 : now;
+            } else {
+                flightFrom = players.indexOf(this.currentTurn);
+                flightStart = now;
+            }
+        }
         this.currentTurn = currentTurn;
         this.running = running;
         if (running) winner = null;
@@ -119,6 +137,7 @@ public class GameBoard extends JComponent {
     public void explode(String name) {
         explodeName = name;
         explodeAt = System.currentTimeMillis();
+        burntUntil.put(name, explodeAt + BURNT_MS);
     }
 
     public void bubble(String name, String text) {
@@ -136,86 +155,90 @@ public class GameBoard extends JComponent {
         Graphics2D g2 = Theme.smooth(g);
         long now = System.currentTimeMillis();
         int w = getWidth(), h = getHeight();
+        int scale = h >= 370 ? 4 : 3;                                  // 캐릭터 배율
+        int bgScale = Math.max(scale, (int) Math.ceil(h / 112.0));     // 배경은 판 전체를 덮는 배율
 
-        // 폭발 직후 잠깐 화면을 흔든다
-        double ep = explodeName == null ? 1 : (now - explodeAt) / (double) EXPLOSION_MS;
-        if (ep < 0.35) {
-            double power = 7 * (1 - ep / 0.35);
-            g2.translate(Math.sin(now / 15.0) * power, Math.cos(now / 11.0) * power);
+        // 폭발 직후 잠깐 화면을 흔든다 (도트 느낌이 나게 scale 단위로)
+        if (explodeName != null && now - explodeAt < 350) {
+            int power = (int) (2 * (1 - (now - explodeAt) / 350.0)) + 1;
+            g2.translate(((now / 40) % 2 == 0 ? 1 : -1) * power * scale, ((now / 60) % 2 == 0 ? 1 : -1) * power * 2);
         }
 
+        Images.drawBackground(g2, "stage", w, h, bgScale);
         drawPlate(g2, w, now);
+        int ground = h - 20 * bgScale;   // 배경 그림의 땅(아래에서 20칸) 위치
         for (int i = 0; i < MAX_SEATS; i++) {
-            drawCard(g2, i, w, h);
+            drawSeat(g2, i, w, ground, scale, now);
         }
-        drawBomb(g2, w, h, now);
-        if (ep < 1) drawExplosion(g2, w, h, ep);
-        drawPopups(g2, w, h, now);
-        drawBubbles(g2, w, h, now);
-        if (winner != null) drawWinner(g2, w, h);
+        drawBomb(g2, w, ground, scale, now);
+        drawExplosion(g2, w, ground, scale, now);
+        drawPopups(g2, w, ground, scale, now);
+        drawBubbles(g2, w, ground, scale, now);
+        if (winner != null) drawWinner(g2, w, ground, scale);
         g2.dispose();
     }
 
-    private int cardTop(int h) {
-        return h - CARD_H - 8;
+    private double slotX(int i, int w) {
+        double gap = (w - MAX_SEATS * SLOT_W) / (double) (MAX_SEATS + 1);
+        return gap + SLOT_W / 2.0 + i * (SLOT_W + gap);
     }
 
-    private double cardCenterX(int i, int w) {
-        double gap = (w - MAX_SEATS * CARD_W) / (double) (MAX_SEATS + 1);
-        return gap + CARD_W / 2.0 + i * (CARD_W + gap);
+    // 캐릭터 그림(24x30)의 왼쪽 위 y. 발 밑 외곽선이 땅에 닿게 한다
+    private int spriteTop(int ground, int scale) {
+        return ground - 29 * scale;
     }
 
-    // 제시어판 + 타이머 막대 + 차례 안내
+    // 제시어판 + 타이머(타들어 가는 심지) + 차례 안내
     private void drawPlate(Graphics2D g, int w, long now) {
-        int px = (w - PLATE_W) / 2, py = 12;
-        RoundRectangle2D plate = box(px, py, PLATE_W, PLATE_H, 28, 28);
-        shadow(g, plate);
-        g.setColor(Theme.SURFACE);
-        g.fill(plate);
-        g.setStroke(new BasicStroke(4f));
-        g.setColor(running ? Theme.PRIMARY : Theme.BORDER);
-        g.draw(box(px + 2, py + 2, PLATE_W - 4, PLATE_H - 4, 26, 26));
-        g.setStroke(new BasicStroke(1f));
-
-        // 왼쪽 위 작은 머리표
-        g.setColor(running ? Theme.PRIMARY : Theme.TEXT_MUTED);
-        g.fill(box(px + 18, py - 10, 64, 22, 12, 12));
-        drawCentered(g, "제시어", Theme.SMALL, Color.WHITE, px + 50, py + 5);
+        int px = (w - PLATE_W) / 2, py = 10;
+        Theme.pixelBox(g, px, py, PLATE_W, PLATE_H, Theme.SURFACE, false);
+        if (running) {
+            g.setColor(Theme.PRIMARY);
+            g.fillRect(px, py, PLATE_W, 3);
+            g.fillRect(px, py + PLATE_H - 3, PLATE_W, 3);
+            g.fillRect(px, py, 3, PLATE_H);
+            g.fillRect(px + PLATE_W - 3, py, 3, PLATE_H);
+        }
 
         g.setFont(Theme.WORD);
         FontMetrics fm = g.getFontMetrics();
         int textW = fm.stringWidth(word);
         int tx = (w - textW) / 2, ty = py + (PLATE_H + fm.getAscent() - fm.getDescent()) / 2;
+        g.setColor(Theme.BORDER);
+        g.drawString(word, tx + 3, ty + 3);
         if (highlightLast && word.length() > 1) {
             String head = word.substring(0, word.length() - 1);
             g.setColor(Theme.TEXT);
             g.drawString(head, tx, ty);
-            g.setColor(Theme.PRIMARY);
+            g.setColor(Theme.ACCENT);
             g.drawString(word.substring(word.length() - 1), tx + fm.stringWidth(head), ty);
         } else {
             g.setColor(Theme.TEXT);
             g.drawString(word, tx, ty);
         }
 
-        // 타이머 막대: 줄어드는 막대 끝을 불꽃이 따라간다
-        int bx = px + 20, by = py + PLATE_H + 14, bw = PLATE_W - 40, bh = 12;
-        g.setColor(new Color(0, 0, 0, 25));
-        g.fill(box(bx, by, bw, bh, bh, bh));
+        // 심지: 4px 칸 단위로 줄어들고, 끝에 불똥이 튄다
+        int bx = px + 12, by = py + PLATE_H + 12, bw = PLATE_W - 24, bh = 8;
+        g.setColor(Theme.BORDER);
+        g.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
+        g.setColor(new Color(60, 50, 60));
+        g.fillRect(bx, by, bw, bh);
         if (running) {
             double ratio = timeRatio(now);
-            Color c = ratio > 0.5 ? Theme.SUCCESS : ratio > 0.25 ? Theme.ACCENT : Theme.DANGER;
-            double fillW = Math.max(bh, bw * ratio);
-            g.setColor(c);
-            g.fill(box(bx, by, fillW, bh, bh, bh));
-            double flicker = 1 + 0.12 * Math.sin(now / 50.0);
-            Images.draw(g, "fire", bx + fillW, by + bh / 2.0 - 8, (int) (30 * flicker) / 2 * 2);
+            int fillW = (int) (bw * ratio) / 4 * 4;
+            g.setColor(ratio > 0.5 ? new Color(214, 176, 120) : ratio > 0.25 ? Theme.ACCENT : Theme.DANGER);
+            g.fillRect(bx, by, fillW, bh);
+            Images.draw(g, (now / 120) % 2 == 0 ? "spark0" : "spark1", bx + fillW, by + bh / 2.0, 4);
         }
 
-        if (winner != null) return; // 게임이 끝나면 아래 승리 띠가 안내를 대신한다
-        g.setFont(Theme.HEADING);
+        if (winner != null) return; // 게임이 끝나면 승리 띠가 안내를 대신한다
+        g.setFont(Theme.BODY);
         fm = g.getFontMetrics();
+        int sx = (w - fm.stringWidth(sub)) / 2, sy = by + bh + 28;
+        g.setColor(Theme.BORDER);
+        g.drawString(sub, sx + 2, sy + 2);
         g.setColor(subColor);
-        g.drawString(sub, (w - fm.stringWidth(sub)) / 2, by + bh + 26);
+        g.drawString(sub, sx, sy);
     }
 
     private double timeRatio(long now) {
@@ -224,147 +247,129 @@ public class GameBoard extends JComponent {
         return Math.max(0, Math.min(1, left / timeLimit));
     }
 
-    private void drawCard(Graphics2D g, int i, int w, int h) {
-        double cx = cardCenterX(i, w);
-        boolean filled = i < players.size();
-        String name = filled ? players.get(i) : "";
-        boolean turn = filled && running && name.equals(currentTurn);
+    // 폭탄이 아직 날아가는 중인지 (받는 사람은 날아오는 동안 빈손)
+    private boolean bombInFlight(long now) {
+        return running && now - flightStart < FLIGHT_MS;
+    }
 
-        // 차례인 카드는 위로 살짝 떠오른다
-        lift[i] += ((turn ? 14 : 0) - lift[i]) * 0.2;
-        double x = cx - CARD_W / 2.0, y = cardTop(h) - lift[i];
-        RoundRectangle2D card = box(x, y, CARD_W, CARD_H, 22, 22);
+    // 지금 그릴 캐릭터 자세
+    private String pose(String name, long now) {
+        if (name.equals(winner)) return "win";
+        Long burnt = burntUntil.get(name);
+        if (burnt != null && now < burnt) return "burnt";
+        if (running && name.equals(currentTurn) && !bombInFlight(now)) {
+            double ratio = timeRatio(now);
+            if (ratio > 0.55) return "hold";
+            if (ratio > 0.25) return "nervous";
+            return "panic";
+        }
+        return "idle";
+    }
 
-        if (!filled) {
-            g.setColor(new Color(255, 255, 255, 18));
-            g.fill(card);
-            g.setColor(Theme.BORDER);
-            g.setStroke(new BasicStroke(2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1f, new float[]{7f, 6f}, 0f));
-            g.draw(card);
-            g.setStroke(new BasicStroke(1f));
-            drawCentered(g, "빈 자리", Theme.HEADING, Theme.TEXT_MUTED, cx, y + CARD_H / 2.0 + 6);
+    private void drawSeat(Graphics2D g, int i, int w, int ground, int scale, long now) {
+        double cx = slotX(i, w);
+        int plateW = 140, plateH = 28, plateY = ground + 10;
+
+        if (i >= players.size()) {
+            Composite oc = g.getComposite();
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.18f));
+            Images.drawAt(g, "char" + i + "_idle", cx - 12 * scale, spriteTop(ground, scale), scale);
+            g.setComposite(oc);
+            Theme.pixelBox(g, (int) (cx - plateW / 2.0), plateY, plateW, plateH, Theme.SURFACE_LIGHT, false);
+            drawCentered(g, "빈 자리", Theme.BODY, Theme.TEXT_MUTED, cx, plateY + 19);
             return;
         }
 
+        String name = players.get(i);
         int life = hp.getOrDefault(name, maxHp);
         boolean out = life <= 0;
-        Color seatColor = out ? new Color(170, 174, 186) : Theme.SEAT_COLORS[i];
-
-        shadow(g, card);
-        g.setColor(out ? new Color(38, 40, 54) : Theme.SURFACE);
-        g.fill(card);
-        // 위쪽 색 띠
-        Shape oldClip = g.getClip();
-        g.clip(card);
-        g.setColor(seatColor);
-        g.fillRect((int) x, (int) y, CARD_W, 46);
-        g.setClip(oldClip);
-        g.setStroke(new BasicStroke(turn ? 4f : 1.5f));
-        g.setColor(turn ? Theme.PRIMARY : Theme.BORDER);
-        g.draw(card);
-        g.setStroke(new BasicStroke(1f));
-
-        // 얼굴: 띠에 걸친 흰 원 안에 동물
-        double ay = y + 50;
-        g.setColor(new Color(26, 28, 44));
-        g.fill(box(cx - 36, ay - 36, 72, 72));
-        g.setColor(seatColor);
-        g.setStroke(new BasicStroke(3f));
-        g.draw(box(cx - 36, ay - 36, 72, 72));
-        g.setStroke(new BasicStroke(1f));
-        Composite oc = g.getComposite();
-        if (out) g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.35f));
-        Images.draw(g, Images.avatarFor(players, name), cx, ay, 54);
-        g.setComposite(oc);
-        if (name.equals(winner)) Images.draw(g, "crown", cx, ay - 44, 36);
-
-        if (i == 0) tag(g, "방장", new Color(255, 255, 255, 230), Theme.PRIMARY_DARK, x + 10, y + 10);
-        if (name.equals(me)) tag(g, "나", new Color(255, 255, 255, 230), Theme.INFO, x + CARD_W - 32, y + 10);
-
-        drawCentered(g, name, Theme.HEADING, out ? Theme.TEXT_MUTED : Theme.TEXT, cx, y + 114);
+        int top = spriteTop(ground, scale);
 
         if (out) {
-            g.setColor(Theme.DANGER);
-            g.fill(box(cx - 34, y + 128, 68, 26, 13, 13));
-            drawCentered(g, "탈락", Theme.BODY_BOLD, Color.WHITE, cx, y + 146);
+            // 탈락: 반투명 유령이 둥둥 떠 있다
+            Composite oc = g.getComposite();
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.75f));
+            int bob = (int) (Math.sin(now / 300.0 + i) * 2) * scale;
+            Images.drawAt(g, "ghost", cx - 10 * scale, top + 6 * scale + bob, scale);
+            g.setComposite(oc);
         } else {
-            int size = 22, gap = 4;
-            double total = maxHp * size + (maxHp - 1) * gap;
-            double hx = cx - total / 2 + size / 2.0;
-            for (int k = 0; k < maxHp; k++) {
-                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, k < life ? 1f : 0.2f));
-                Images.draw(g, "heart", hx + k * (size + gap), y + 141, size);
+            String pose = pose(name, now);
+            int shake = pose.equals("panic") ? ((now / 50) % 2 == 0 ? scale : -scale) : 0;
+            int hop = pose.equals("win") ? (int) Math.abs(Math.sin(now / 160.0) * 3) * scale : 0;
+            Images.drawAt(g, "char" + (i % 4) + "_" + pose, cx - 12 * scale + shake, top - hop, scale);
+            if (name.equals(winner)) Images.draw(g, "crown", cx, top - hop - 2 * scale, scale);
+        }
+
+        // 내 캐릭터 머리 위 화살표
+        if (name.equals(me) && !name.equals(winner) && !(running && name.equals(currentTurn))) {
+            int ay = top - 8 * scale + (int) (Math.sin(now / 200.0) * 2) * 2;
+            g.setColor(Theme.INFO);
+            for (int r = 0; r < 4; r++) {
+                g.fillRect((int) cx - (4 - r) * 3, ay + r * 3, (4 - r) * 6, 3);
             }
-            g.setComposite(oc);
+        }
+
+        // 이름표 + 체력
+        Color plateColor = running && name.equals(currentTurn) ? Theme.PRIMARY_DARK : Theme.SURFACE;
+        Theme.pixelBox(g, (int) (cx - plateW / 2.0), plateY, plateW, plateH, plateColor, false);
+        drawCentered(g, name, Theme.BODY, out ? Theme.TEXT_MUTED : Theme.TEXT, cx, plateY + 19);
+        if (i == 0) {
+            Theme.pixelBox(g, (int) (cx - plateW / 2.0) - 10, plateY - 20, 48, 22, Theme.ACCENT, false);
+            drawCentered(g, "방장", Theme.SMALL, Theme.BORDER, cx - plateW / 2.0 + 14, plateY - 4);
+        }
+        int hs = 3, hw = 9 * hs, gap = 4;
+        double total = maxHp * hw + (maxHp - 1) * gap;
+        double hx = cx - total / 2;
+        for (int k = 0; k < maxHp; k++) {
+            Images.drawAt(g, k < life ? "heart" : "heart_empty", hx + k * (hw + gap), plateY + plateH + 6, hs);
         }
     }
 
-    private void tag(Graphics2D g, String text, Color bg, Color fg, double x, double y) {
-        g.setFont(Theme.SMALL);
-        int tw = g.getFontMetrics().stringWidth(text);
-        g.setColor(bg);
-        g.fill(box(x, y, tw + 12, 18, 10, 10));
-        g.setColor(fg);
-        g.drawString(text, (float) (x + 6), (float) (y + 13));
-    }
-
-    // 폭탄: 차례인 사람 카드 왼쪽 위에 붙어 있고, 차례가 바뀌면 옆 카드로 포물선을 그리며 넘어간다
-    private void drawBomb(Graphics2D g, int w, int h, long now) {
-        if (winner != null) return;
-        int idx = running ? players.indexOf(currentTurn) : -1;
-        double tx = idx >= 0 ? cardCenterX(idx, w) - CARD_W / 2.0 - 6 : w / 2.0; // 카드 왼쪽 모서리 바깥
-        if (Double.isNaN(bombX)) bombX = tx;
-        bombX += (tx - bombX) * 0.16;
-        boolean exploding = explodeName != null && now - explodeAt < EXPLOSION_MS * 0.5;
-        if (exploding) return;
-
-        double ty;
-        int size;
-        if (idx >= 0) {
-            double arc = Math.min(50, Math.abs(tx - bombX) * 0.3);
-            ty = cardTop(h) - lift[idx] - 14 - arc + Math.sin(now / 200.0) * 3;
-            size = 64;
-        } else {
-            ty = (cardTop(h) + 150) / 2.0 + Math.sin(now / 300.0) * 4; // 대기 중에는 가운데에서 둥둥
-            size = 58;
-        }
-        boolean danger = running && remaining * 3 <= timeLimit;
-        double shake = danger ? Math.sin(now / 25.0) * 3 : 0;
-        if (danger) {
-            double pulse = 0.5 + 0.5 * Math.sin(now / 90.0);
-            g.setColor(Theme.alpha(Theme.DANGER, (int) (90 * pulse)));
-            g.fill(box(bombX - 42, ty - 42, 84, 84));
-        }
-        Images.draw(g, "bomb", bombX + shake, ty, size);
-        if (running) {
-            g.setColor(danger ? Theme.DANGER : Theme.BORDER);
-            g.fill(box(bombX + 12, ty + 6, 28, 28));
-            drawCentered(g, String.valueOf(remaining), Theme.BODY_BOLD, Color.WHITE, bombX + 26, ty + 25);
-        }
-    }
-
-    private void drawExplosion(Graphics2D g, int w, int h, double ep) {
-        int idx = players.indexOf(explodeName);
+    // 폭탄 위치: 든 사람 머리 위, 날아가는 중이면 포물선 위
+    private void drawBomb(Graphics2D g, int w, int ground, int scale, long now) {
+        if (!running || winner != null) return;
+        int idx = players.indexOf(currentTurn);
         if (idx < 0) return;
-        double cx = cardCenterX(idx, w), cy = cardTop(h) + CARD_H / 2.0 - 20;
-        Composite oc = g.getComposite();
-        g.setColor(Theme.alpha(Theme.PRIMARY, (int) (160 * (1 - ep))));
-        g.setStroke(new BasicStroke(6f));
-        double r = 40 + 160 * ep;
-        g.draw(box(cx - r, cy - r, r * 2, r * 2));
-        g.setStroke(new BasicStroke(1f));
-        if (ep < 0.8) {
-            int size = (int) (70 + 150 * Math.min(1, ep * 3)) / 10 * 10; // 10px 단위로 맞춰 줄인 그림을 재사용
-            float a = (float) Math.min(1, (0.8 - ep) * 3);
-            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
-            Images.draw(g, "boom", cx, cy, size);
-            g.setComposite(oc);
-            drawOutlined(g, "펑!", Theme.WORD, Color.WHITE, cx, cy + 16, (int) (255 * a));
+        int bombScale = 3;
+        double holdY = spriteTop(ground, scale) + 2 * scale - 8 * bombScale;  // 들어 올린 두 손 사이
+        double tx = slotX(idx, w), ty = holdY;
+        double x = tx, y = ty;
+
+        double t = (now - flightStart) / (double) FLIGHT_MS;
+        if (t < 0) return;                       // 폭발 직후 잠깐은 폭탄 없음
+        if (t < 1) {
+            double sx = flightFrom >= 0 ? slotX(flightFrom, w) : tx;
+            double sy = flightFrom >= 0 ? holdY : -40;
+            x = sx + (tx - sx) * t;
+            y = sy + (ty - sy) * t - (flightFrom >= 0 ? Math.sin(Math.PI * t) * 110 : 0);
+        } else if (pose(currentTurn, now).equals("panic")) {
+            x += (now / 50) % 2 == 0 ? scale : -scale;   // 손이 떨리는 만큼 폭탄도 흔들린다
+        }
+
+        Images.draw(g, "bomb", x, y, bombScale);
+        // 심지 끝(그림 오른쪽 위)에서 불똥
+        Images.draw(g, (now / 110) % 2 == 0 ? "spark0" : "spark1",
+                x + 6.5 * bombScale, y - 7 * bombScale, 3);
+        if (t >= 1) {
+            String sec = String.valueOf(remaining);
+            boolean danger = remaining * 3 <= timeLimit;
+            drawOutlined(g, sec, Theme.TITLE, danger ? Theme.DANGER : Theme.ACCENT, x + 40, y + 12, 255);
         }
     }
 
-    // 카드 위로 떠오르며 사라지는 글자 (정답, 아이템, 체력 변화)
-    private void drawPopups(Graphics2D g, int w, int h, long now) {
+    // 폭발: 4장짜리 도트 그림을 차례로 보여 준다
+    private void drawExplosion(Graphics2D g, int w, int ground, int scale, long now) {
+        if (explodeName == null) return;
+        int frame = (int) ((now - explodeAt) / BOOM_FRAME_MS);
+        int idx = players.indexOf(explodeName);
+        if (frame > 3 || idx < 0) return;
+        double cy = spriteTop(ground, scale) + 8 * scale;
+        Images.draw(g, "boom" + frame, slotX(idx, w), cy, scale + 1);
+        if (frame < 3) drawOutlined(g, "펑!", Theme.WORD, Color.WHITE, slotX(idx, w), cy + 16, 255);
+    }
+
+    // 머리 위로 떠오르며 사라지는 글자 (정답, 아이템, 체력 변화)
+    private void drawPopups(Graphics2D g, int w, int ground, int scale, long now) {
         Iterator<Popup> it = popups.iterator();
         while (it.hasNext()) {
             Popup p = it.next();
@@ -374,14 +379,14 @@ public class GameBoard extends JComponent {
                 it.remove();
                 continue;
             }
-            double y = cardTop(h) - lift[idx] - 8 - 40 * t;   // 카드 위쪽에서 떠오른다
+            int y = (int) (spriteTop(ground, scale) + 40 - 50 * t) / 3 * 3;  // 3px 단위로 올라가 도트 느낌
             int a = (int) (255 * Math.min(1, (1 - t) * 2));
-            drawOutlined(g, p.text(), Theme.TITLE, Theme.alpha(p.color(), a), cardCenterX(idx, w), y, a);
+            drawOutlined(g, p.text(), Theme.TITLE, Theme.alpha(p.color(), a), slotX(idx, w) - 50, y, a);
         }
     }
 
-    // 채팅 말풍선: 카드 위에 잠깐 떠 있다가 사라진다
-    private void drawBubbles(Graphics2D g, int w, int h, long now) {
+    // 채팅 말풍선: 머리 위 오른쪽에 잠깐 떠 있다가 사라진다
+    private void drawBubbles(Graphics2D g, int w, int ground, int scale, long now) {
         Iterator<Map.Entry<String, Bubble>> it = bubbles.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<String, Bubble> e = it.next();
@@ -391,42 +396,34 @@ public class GameBoard extends JComponent {
                 it.remove();
                 continue;
             }
-            int alpha = age > BUBBLE_MS - 400 ? (int) (255 * (BUBBLE_MS - age) / 400.0) : 255;
-            drawBubble(g, e.getValue().text(), cardCenterX(idx, w) + 30, cardTop(h) - lift[idx] - 6, alpha, w);
+            drawBubble(g, e.getValue().text(), slotX(idx, w) + 30, spriteTop(ground, scale) + 2 * scale, w);
         }
     }
 
-    private void drawBubble(Graphics2D g, String text, double cx, double bottom, int alpha, int w) {
-        g.setFont(Theme.BODY_BOLD);
+    private void drawBubble(Graphics2D g, String text, double tailX, double bottom, int w) {
+        g.setFont(Theme.BODY);
         FontMetrics fm = g.getFontMetrics();
-        List<String> lines = wrap(text, fm, 180, 2);
+        List<String> lines = wrap(text, fm, 170, 2);
         int lineH = fm.getHeight();
         int bw = 0;
         for (String l : lines) bw = Math.max(bw, fm.stringWidth(l));
         bw += 24;
-        int bh = lines.size() * lineH + 14;
-        double bx = Math.max(4, Math.min(w - bw - 4, cx - bw / 2.0));
-        double by = bottom - bh - 10;
+        int bh = lines.size() * lineH + 16;
+        int bx = (int) Math.max(4, Math.min(w - bw - 4, tailX - 16));
+        int by = (int) bottom - bh - 12;
 
-        Path2D tail = new Path2D.Double();
-        tail.moveTo(cx - 8, by + bh - 1);
-        tail.lineTo(cx - 2, by + bh + 10);
-        tail.lineTo(cx + 8, by + bh - 1);
-        tail.closePath();
-
-        RoundRectangle2D body = box(bx, by, bw, bh, 18, 18);
-        g.setColor(Theme.alpha(new Color(40, 50, 80), alpha / 5));
-        g.fill(box(bx + 2, by + 3, bw, bh, 18, 18));
-        g.setColor(Theme.alpha(new Color(244, 244, 244), alpha));
-        g.fill(body);
-        g.fill(tail);
-        g.setColor(Theme.alpha(Theme.PRIMARY, alpha));
-        g.setStroke(new BasicStroke(2f));
-        g.draw(body);
-        g.setStroke(new BasicStroke(1f));
-        g.setColor(Theme.alpha(new Color(26, 28, 44), alpha));
+        Theme.pixelBox(g, bx, by, bw, bh, new Color(244, 244, 244), false);
+        // 꼬리: 계단 모양 삼각형
+        g.setColor(Theme.BORDER);
+        g.fillRect((int) tailX - 3, by + bh - 3, 15, 6);
+        g.fillRect((int) tailX - 3, by + bh + 3, 9, 6);
+        g.fillRect((int) tailX - 3, by + bh + 9, 3, 3);
+        g.setColor(new Color(244, 244, 244));
+        g.fillRect((int) tailX, by + bh - 3, 9, 6);
+        g.fillRect((int) tailX, by + bh + 3, 3, 6);
+        g.setColor(Theme.BORDER);
         for (int i = 0; i < lines.size(); i++) {
-            g.drawString(lines.get(i), (float) (bx + 12), (float) (by + 7 + fm.getAscent() + i * lineH));
+            g.drawString(lines.get(i), bx + 12, by + 8 + fm.getAscent() + i * lineH);
         }
     }
 
@@ -451,32 +448,15 @@ public class GameBoard extends JComponent {
         return lines;
     }
 
-    private void drawWinner(Graphics2D g, int w, int h) {
+    private void drawWinner(Graphics2D g, int w, int ground, int scale) {
         String text = winner + " 승리!";
         g.setFont(Theme.TITLE);
         int tw = g.getFontMetrics().stringWidth(text);
-        double bw = Math.max(260, tw + 120), bh = 74;
-        double bx = (w - bw) / 2, by = (cardTop(h) + 130) / 2.0 - bh / 2;
-        RoundRectangle2D box = box(bx, by, bw, bh, 30, 30);
-        shadow(g, box);
-        g.setColor(Theme.PRIMARY);
-        g.fill(box);
-        Images.draw(g, "trophy", bx + 44, by + bh / 2, 46);
-        drawOutlined(g, text, Theme.TITLE, Color.WHITE, bx + bw / 2 + 20, by + bh / 2 + 10, 255);
-    }
-
-    // 도트 테마: 둥근 모양 대신 4px 칸에 맞춘 각진 사각형
-    private static RoundRectangle2D box(double x, double y, double w, double h) {
-        return new RoundRectangle2D.Double(Math.round(x / 2) * 2, Math.round(y / 2) * 2, Math.round(w / 2) * 2, Math.round(h / 2) * 2, 0, 0);
-    }
-
-    private static RoundRectangle2D box(double x, double y, double w, double h, double a, double b) {
-        return box(x, y, w, h);
-    }
-
-    private static void shadow(Graphics2D g, RoundRectangle2D r) {
-        g.setColor(Theme.BORDER);
-        g.fill(box(r.getX() + 4, r.getY() + 4, r.getWidth(), r.getHeight()));
+        int bw = Math.max(260, tw + 110), bh = 70;
+        int bx = (w - bw) / 2, by = (PLATE_H + 30 + spriteTop(ground, scale)) / 2 - bh / 2;
+        Theme.pixelBox(g, bx, by, bw, bh, Theme.PRIMARY, false);
+        Images.draw(g, "trophy", bx + 42, by + bh / 2.0, 3);
+        drawOutlined(g, text, Theme.TITLE, Color.WHITE, bx + bw / 2.0 + 22, by + bh / 2.0 + 9, 255);
     }
 
     // 진한 테두리를 두른 글자 (어떤 배경 위에서도 잘 보이게)
@@ -484,8 +464,8 @@ public class GameBoard extends JComponent {
         g.setFont(font);
         float x = (float) (cx - g.getFontMetrics().stringWidth(text) / 2.0);
         Shape shape = font.createGlyphVector(g.getFontRenderContext(), text).getOutline(x, (float) baseline);
-        g.setColor(Theme.alpha(new Color(60, 40, 30), alpha));
-        g.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(Theme.alpha(Theme.BORDER, alpha));
+        g.setStroke(new BasicStroke(5f, BasicStroke.CAP_SQUARE, BasicStroke.JOIN_MITER));
         g.draw(shape);
         g.setStroke(new BasicStroke(1f));
         g.setColor(color);

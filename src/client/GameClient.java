@@ -174,7 +174,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         for (int i = 0; i < ITEM_TYPES.length; i++) {
             String type = ITEM_TYPES[i];
             Theme.RoundButton b = Theme.button(Art.itemName(type), Theme.NEUTRAL);
-            b.setIcon(Images.icon(type.toLowerCase(), 24));
+            b.setIcon(Images.icon(type.toLowerCase(), 2));
             b.setIconTextGap(4);
             b.setToolTipText(Art.itemDescription(type));
             b.setPreferredSize(new Dimension(138, 40));

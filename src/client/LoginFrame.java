@@ -38,7 +38,7 @@ public class LoginFrame extends JFrame {
         setLocationRelativeTo(null);
         setResizable(false);
 
-        JPanel root = new Theme.BackgroundPanel(new BorderLayout(0, 16));
+        JPanel root = new Theme.BackgroundPanel(new BorderLayout(0, 16), true);
         root.setBorder(BorderFactory.createEmptyBorder(18, 40, 28, 40));
         setContentPane(root);
 

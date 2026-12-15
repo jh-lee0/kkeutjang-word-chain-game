@@ -74,7 +74,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
             }
         });
 
-        JPanel root = new Theme.BackgroundPanel(new BorderLayout(0, 14));
+        JPanel root = new Theme.BackgroundPanel(new BorderLayout(0, 14), true);
         root.setBorder(BorderFactory.createEmptyBorder(14, 24, 20, 24));
         setContentPane(root);
 

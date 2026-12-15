@@ -30,6 +30,8 @@ public final class Sound {
     private static final byte[] BOOM = boom(800);
     private static final byte[] ITEM = sweep(500, 1600, 220);
     private static final byte[] MY_TURN = concat(tone(880, 60, 0.35), tone(1175, 80, 0.35));
+    private static final byte[] CLICK = square(1400, 28, 0.22);                         // 8비트 딸깍
+    private static final byte[] DENY = concat(square(220, 60, 0.2), square(180, 80, 0.2)); // 삑삑 (못 누름)
     private static final byte[] JOIN = concat(tone(988, 120, 0.4), tone(784, 220, 0.4));   // 띵동
     private static final byte[] LEAVE = concat(tone(523, 90, 0.35), tone(392, 160, 0.35));
     private static final byte[] NEW_ROOM = concat(tone(784, 70, 0.35), tone(988, 70, 0.35), tone(1319, 140, 0.35));
@@ -48,6 +50,8 @@ public final class Sound {
     public static void myTurn() { play(MY_TURN); }
     public static void win() { play(WIN); }
     public static void join() { play(JOIN); }
+    public static void click() { play(CLICK); }
+    public static void deny() { play(DENY); }
     public static void leave() { play(LEAVE); }
     public static void newRoom() { play(NEW_ROOM); }
 
@@ -79,6 +83,17 @@ public final class Sound {
         for (int i = 0; i < n; i++) {
             double env = Math.min(1, i / 60.0) * (1 - i / (double) n);
             s[i] = Math.sin(2 * Math.PI * freq * i / RATE) * env * volume;
+        }
+        return toBytes(s);
+    }
+
+    // 네모파 한 음: 옛날 게임기 같은 소리
+    private static byte[] square(double freq, int ms, double volume) {
+        int n = (int) (RATE * ms / 1000);
+        double[] s = new double[n];
+        for (int i = 0; i < n; i++) {
+            double env = 1 - i / (double) n;
+            s[i] = (Math.sin(2 * Math.PI * freq * i / RATE) >= 0 ? 1 : -1) * env * volume;
         }
         return toBytes(s);
     }

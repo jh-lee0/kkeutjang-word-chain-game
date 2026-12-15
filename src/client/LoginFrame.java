@@ -6,7 +6,6 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
-import java.awt.event.ActionListener;
 import java.io.IOException;
 
 import javax.swing.BorderFactory;
@@ -50,9 +49,8 @@ public class LoginFrame extends JFrame {
         btnConnect.setPreferredSize(new Dimension(0, 48));
         root.add(btnConnect, BorderLayout.SOUTH);
 
-        ActionListener connect = e -> connect();
-        btnConnect.addActionListener(connect);
-        txtUserName.addActionListener(connect);
+        btnConnect.addActionListener(e -> connect());
+        txtUserName.addActionListener(e -> btnConnect.doClick()); // Enter도 버튼을 누른 것처럼 (눌림 모양 + 소리)
     }
 
     // 폭탄 그림 + 게임 이름

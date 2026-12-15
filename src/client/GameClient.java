@@ -7,7 +7,6 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
-import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
@@ -190,9 +189,8 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         itemRow.add(itemText, BorderLayout.CENTER);
         controls.add(itemRow, BorderLayout.CENTER);
 
-        ActionListener submit = e -> submitWord();
-        txtWord.addActionListener(submit);
-        btnSubmit.addActionListener(submit);
+        btnSubmit.addActionListener(e -> submitWord());
+        txtWord.addActionListener(e -> btnSubmit.doClick()); // Enter도 제출 버튼을 누른 것처럼
         btnStart.addActionListener(e -> connection.send(Protocol.START));
         return controls;
     }

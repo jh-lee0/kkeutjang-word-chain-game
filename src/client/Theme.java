@@ -112,6 +112,20 @@ public final class Theme {
         cb.setFont(BODY);
         cb.setBackground(SURFACE_LIGHT);
         cb.setForeground(TEXT);
+        cb.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {   // 목록을 열 때 클릭음
+            @Override
+            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
+                Sound.click();
+            }
+
+            @Override
+            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {
+            }
+
+            @Override
+            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {
+            }
+        });
         cb.setBorder(BorderFactory.createLineBorder(BORDER));
         // 오른쪽 화살표 버튼을 어두운 바탕에 노란 삼각형으로 직접 그린다
         cb.setUI(new BasicComboBoxUI() {
@@ -253,8 +267,12 @@ public final class Theme {
 
     // ===== 직접 그리는 컴포넌트 =====
 
-    /** 둥근 사각형 버튼. 마우스를 올리면 밝게, 누르면 어둡게, 비활성이면 회색 */
+    /**
+     * 도트 버튼. 아래쪽에 두께가 있어서 누르면 버튼이 아래로 들어간다.
+     * 마우스를 올리면 밝게, 비활성이면 회색. 누를 때마다 클릭음 (비활성 버튼을 누르면 거부음)
+     */
     public static class RoundButton extends JButton {
+        private static final int DEPTH = 4;   // 버튼 두께 (눌리면 이만큼 내려간다)
         private Color color;
         private Color outline;   // 선택된 아이템처럼 강조할 때 테두리 색 (없으면 null)
         private boolean hover = false;
@@ -269,7 +287,13 @@ public final class Theme {
             setContentAreaFilled(false);
             setOpaque(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addActionListener(e -> Sound.click());
             addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (!isEnabled()) Sound.deny();
+                }
+
                 @Override
                 public void mouseEntered(MouseEvent e) {
                     hover = true;
@@ -302,18 +326,30 @@ public final class Theme {
             else if (getModel().isPressed()) fill = color.darker();
             else if (hover) fill = brighter(color);
             else fill = color;
+            boolean pressed = getModel().isArmed() && getModel().isPressed();
             int w = getWidth(), h = getHeight();
-            pixelBox(g2, 0, 0, w, h, fill, getModel().isPressed());
+            int top = pressed ? DEPTH : 0;        // 눌리면 윗면이 두께만큼 내려온다
+            int faceH = h - DEPTH;
+            // 버튼 두께 (윗면 아래로 보이는 어두운 옆면)
+            g2.setColor(BORDER);
+            g2.fillRect(0, DEPTH, w, faceH);
+            g2.setColor(fill.darker().darker());
+            g2.fillRect(3, faceH, w - 6, DEPTH - 3 + 3);
+            pixelBox(g2, 0, top, w, faceH, fill, pressed);
             if (outline != null) {
                 g2.setColor(outline);
-                g2.fillRect(0, 0, w, 3);
-                g2.fillRect(0, h - 3, w, 3);
-                g2.fillRect(0, 0, 3, h);
-                g2.fillRect(w - 3, 0, 3, h);
+                g2.fillRect(0, top, w, 3);
+                g2.fillRect(0, top + faceH - 3, w, 3);
+                g2.fillRect(0, top, 3, faceH);
+                g2.fillRect(w - 3, top, 3, faceH);
             }
             g2.dispose();
             setForeground(isEnabled() ? Color.WHITE : TEXT_MUTED);
-            super.paintComponent(g);
+            // 글자와 아이콘도 윗면과 같이 움직인다
+            Graphics2D tg = (Graphics2D) g.create();
+            tg.translate(0, top - DEPTH / 2);
+            super.paintComponent(tg);
+            tg.dispose();
         }
     }
 

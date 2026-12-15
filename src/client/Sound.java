@@ -27,7 +27,8 @@ public final class Sound {
     // 펄스파 폭: 좁을수록 얇고 날카롭다
     private static final double THIN = 0.125, MID = 0.25, FULL = 0.5;
 
-    private static final byte[] CLICK = clickSound();
+    private static final byte[] PRESS = pressSound();
+    private static final byte[] RELEASE = releaseSound();
     private static final byte[] DENY = denySound();
     private static final byte[] CORRECT = coin();
     private static final byte[] WRONG = wrongSound();
@@ -47,7 +48,15 @@ public final class Sound {
 
     private Sound() {}
 
-    public static void click() { play(CLICK); }
+    /** 버튼을 누르는 순간 "꾸욱" */
+    public static void press() { play(PRESS); }
+    /** 버튼에서 손을 떼는 순간 "뽁" */
+    public static void release() { play(RELEASE); }
+    /** 키보드(Enter)로 버튼을 누른 경우: 꾸욱 + 뽁을 이어서 */
+    public static void click() {
+        play(PRESS);
+        play(RELEASE, 110);
+    }
     public static void deny() { play(DENY); }
     public static void correct() { play(CORRECT); }
     public static void wrong() { play(WRONG); }
@@ -87,13 +96,22 @@ public final class Sound {
 
     // ===== 효과음 설계 =====
 
-    // 버튼: 두 단계로 튀는 짧은 "뾱"
-    private static byte[] clickSound() {
-        double[] b = buffer(90);
-        pulse(b, 0, 22, note(88), note(88), MID, 0.8, 0.2);
-        pulse(b, 22, 60, note(95), note(93), THIN, 0.7, 4);
-        noise(b, 0, 10, 1, 1, 0.25, 1);
-        return finish(b, 0.45);
+    // 버튼 누름: 묵직하게 눌려 들어가는 "꾸욱". 음이 아래로 미끄러진다
+    private static byte[] pressSound() {
+        double[] b = buffer(150);
+        noise(b, 0, 14, 3, 5, 0.55, 2);
+        pulse(b, 0, 130, 330, 185, MID, 0.8, 1.6);
+        pulse(b, 0, 130, 334, 187, THIN, 0.35, 1.6);
+        triangle(b, 0, 140, 165, 92, 0.8, 1.2);
+        return finish(b, 0.5);
+    }
+
+    // 버튼 뗌: 튀어 오르는 "뽁"
+    private static byte[] releaseSound() {
+        double[] b = buffer(70);
+        pulse(b, 0, 60, 520, 1100, THIN, 0.7, 2.2);
+        triangle(b, 0, 55, 260, 520, 0.5, 2.5);
+        return finish(b, 0.4);
     }
 
     // 못 누르는 버튼: 낮은 "부-북"

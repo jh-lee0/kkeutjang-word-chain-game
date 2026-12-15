@@ -18,7 +18,6 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -169,7 +168,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
     private void joinSelectedRoom() {
         int row = roomTable.getSelectedRow();
         if (row < 0) {
-            JOptionPane.showMessageDialog(this, "들어갈 방을 선택하세요.");
+            Theme.message(this, "알림", "들어갈 방을 선택하세요.", false);
             return;
         }
         connection.send(Protocol.JOIN_ROOM, String.valueOf(tableModel.getValueAt(row, 0)));
@@ -231,14 +230,14 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
             }
             case Protocol.ROOM_LIST -> updateRoomList(body);
             case Protocol.ROOM_JOINED -> openGameRoom(body);
-            case Protocol.ROOM_FAIL -> JOptionPane.showMessageDialog(this, body, "알림", JOptionPane.WARNING_MESSAGE);
+            case Protocol.ROOM_FAIL -> Theme.message(this, "알림", body, true);
             default -> { } // 로비에서는 다른 메시지를 쓰지 않는다
         }
     }
 
     @Override
     public void onDisconnected() {
-        JOptionPane.showMessageDialog(this, "서버와 연결이 끊어졌습니다.", "연결 끊김", JOptionPane.ERROR_MESSAGE);
+        Theme.message(this, "연결 끊김", "서버와 연결이 끊어졌습니다.", true);
         exitApp();
     }
 

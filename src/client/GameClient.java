@@ -18,7 +18,6 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -276,7 +275,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
 
     @Override
     public void onDisconnected() {
-        JOptionPane.showMessageDialog(this, "서버와 연결이 끊어졌습니다.", "연결 끊김", JOptionPane.ERROR_MESSAGE);
+        Theme.message(this, "연결 끊김", "서버와 연결이 끊어졌습니다.", true);
         lobby.exitApp();
     }
 

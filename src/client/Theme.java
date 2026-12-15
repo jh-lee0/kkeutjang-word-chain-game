@@ -1,10 +1,13 @@
 package client;
 
+import java.awt.AWTEvent;
 import java.awt.BasicStroke;
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.GradientPaint;
@@ -13,20 +16,29 @@ import java.awt.Graphics2D;
 import java.awt.LayoutManager;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.Window;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
+import javax.swing.AbstractAction;
+import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicComboBoxUI;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 
@@ -80,6 +92,85 @@ public final class Theme {
 
     private Theme() {}
 
+    static {
+        installButtonSounds();
+    }
+
+    /**
+     * 프로그램 안의 모든 버튼(콤보 상자 포함)에 누름 소리를 단다.
+     * 버튼마다 따로 달지 않고 마우스와 키보드 이벤트를 한곳에서 받는다.
+     * 누르는 순간 "꾸욱", 버튼 위에서 떼면 "뽁", 비활성 버튼을 누르면 거부음.
+     */
+    private static void installButtonSounds() {
+        Toolkit.getDefaultToolkit().addAWTEventListener(e -> {
+            if (e instanceof MouseEvent) {
+                MouseEvent m = (MouseEvent) e;
+                if (m.getButton() != MouseEvent.BUTTON1) return;
+                Component c = m.getComponent();
+                AbstractButton button = c instanceof AbstractButton ? (AbstractButton) c : null;
+                Component combo = c instanceof JComboBox ? c : SwingUtilities.getAncestorOfClass(JComboBox.class, c);
+                Component target = combo != null ? combo : button;
+                if (target == null) return;
+                if (m.getID() == MouseEvent.MOUSE_PRESSED) {
+                    if (target.isEnabled()) Sound.press();
+                    else Sound.deny();
+                } else if (m.getID() == MouseEvent.MOUSE_RELEASED && target.isEnabled()) {
+                    // 버튼 밖으로 끌고 나가서 떼면 눌리지 않은 것이므로 소리를 내지 않는다
+                    if (combo != null || button.getModel().isArmed()) Sound.release();
+                }
+            } else if (e instanceof KeyEvent) {
+                KeyEvent k = (KeyEvent) e;
+                if (k.getKeyCode() != KeyEvent.VK_SPACE || !(k.getComponent() instanceof AbstractButton)) return;
+                AbstractButton b = (AbstractButton) k.getComponent();
+                if (!b.isEnabled()) return;
+                if (k.getID() == KeyEvent.KEY_PRESSED && !b.getModel().isPressed()) Sound.press();
+                else if (k.getID() == KeyEvent.KEY_RELEASED) Sound.release();
+            }
+        }, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
+    }
+
+    /** 알림 창. 기본 알림 창 대신 도트 모양 창과 도트 버튼을 쓴다. Enter나 Esc로도 닫힌다 */
+    public static void message(Component parent, String title, String text, boolean error) {
+        Window owner = parent == null || parent instanceof Window ? (Window) parent : SwingUtilities.getWindowAncestor(parent);
+        JDialog dialog = new JDialog(owner, title, java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        JPanel root = new BackgroundPanel(new BorderLayout(0, 14));
+        root.setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
+        dialog.setContentPane(root);
+
+        root.add(label(title, TITLE, error ? DANGER : ACCENT), BorderLayout.NORTH);
+        JPanel body = card();
+        body.setLayout(new BorderLayout());
+        body.setBorder(BorderFactory.createEmptyBorder(14, 16, 16, 16));
+        String html = text.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>");
+        body.add(label("<html>" + html + "</html>", BODY, TEXT), BorderLayout.CENTER);
+        root.add(body, BorderLayout.CENTER);
+
+        RoundButton ok = button("확인", error ? DANGER : PRIMARY);
+        ok.setPreferredSize(new Dimension(96, 40));
+        ok.addActionListener(e -> dialog.dispose());
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        buttons.setOpaque(false);
+        buttons.add(ok);
+        root.add(buttons, BorderLayout.SOUTH);
+
+        AbstractAction press = new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                ok.doClick();
+            }
+        };
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "ok");
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "ok");
+        root.getActionMap().put("ok", press);
+
+        dialog.pack();
+        dialog.setSize(Math.max(340, dialog.getWidth()), dialog.getHeight());
+        dialog.setResizable(false);
+        dialog.setLocationRelativeTo(parent);
+        if (error) Sound.wrong();
+        dialog.setVisible(true);
+    }
+
     // ===== 컴포넌트 만들기 =====
 
     public static RoundButton button(String text, Color color) {
@@ -112,20 +203,6 @@ public final class Theme {
         cb.setFont(BODY);
         cb.setBackground(SURFACE_LIGHT);
         cb.setForeground(TEXT);
-        cb.addPopupMenuListener(new javax.swing.event.PopupMenuListener() {   // 목록을 열 때 클릭음
-            @Override
-            public void popupMenuWillBecomeVisible(javax.swing.event.PopupMenuEvent e) {
-                Sound.click();
-            }
-
-            @Override
-            public void popupMenuWillBecomeInvisible(javax.swing.event.PopupMenuEvent e) {
-            }
-
-            @Override
-            public void popupMenuCanceled(javax.swing.event.PopupMenuEvent e) {
-            }
-        });
         cb.setBorder(BorderFactory.createLineBorder(BORDER));
         // 오른쪽 화살표 버튼을 어두운 바탕에 노란 삼각형으로 직접 그린다
         cb.setUI(new BasicComboBoxUI() {
@@ -269,7 +346,7 @@ public final class Theme {
 
     /**
      * 도트 버튼. 아래쪽에 두께가 있어서 누르면 버튼이 아래로 들어간다.
-     * 마우스를 올리면 밝게, 비활성이면 회색. 누를 때마다 클릭음 (비활성 버튼을 누르면 거부음)
+     * 마우스를 올리면 밝게, 비활성이면 회색. 누르면 꾸욱, 떼면 뽁 소리 (비활성 버튼을 누르면 거부음)
      */
     public static class RoundButton extends JButton {
         private static final int DEPTH = 4;   // 버튼 두께 (눌리면 이만큼 내려간다)
@@ -287,13 +364,7 @@ public final class Theme {
             setContentAreaFilled(false);
             setOpaque(false);
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            addActionListener(e -> Sound.click());
             addMouseListener(new MouseAdapter() {
-                @Override
-                public void mousePressed(MouseEvent e) {
-                    if (!isEnabled()) Sound.deny();
-                }
-
                 @Override
                 public void mouseEntered(MouseEvent e) {
                     hover = true;
@@ -306,6 +377,13 @@ public final class Theme {
                     repaint();
                 }
             });
+        }
+
+        // Enter 등 코드로 누를 때도 눌림 모양과 꾸욱-뽁 소리를 낸다 (마우스로 누를 때 소리는 installButtonSounds)
+        @Override
+        public void doClick(int pressTime) {
+            if (isEnabled()) Sound.click();
+            super.doClick(Math.max(pressTime, 110));
         }
 
         public void setColor(Color color) {

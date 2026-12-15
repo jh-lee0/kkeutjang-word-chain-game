@@ -12,7 +12,6 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
@@ -94,7 +93,7 @@ public class LoginFrame extends JFrame {
     private void connect() {
         String username = txtUserName.getText().trim();
         if (username.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "닉네임을 입력하세요.");
+            Theme.message(this, "알림", "닉네임을 입력하세요.", false);
             return;
         }
 
@@ -102,7 +101,7 @@ public class LoginFrame extends JFrame {
         try {
             port = Integer.parseInt(txtPortNumber.getText().trim());
         } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, "포트 번호가 올바르지 않습니다.");
+            Theme.message(this, "알림", "포트 번호가 올바르지 않습니다.", false);
             return;
         }
 
@@ -114,8 +113,7 @@ public class LoginFrame extends JFrame {
             lobby.setVisible(true);
             dispose();
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(this, "서버에 접속할 수 없습니다.\n" + e.getMessage(),
-                    "접속 실패", JOptionPane.ERROR_MESSAGE);
+            Theme.message(this, "접속 실패", "서버에 접속할 수 없습니다.\n" + e.getMessage(), true);
         }
     }
 }

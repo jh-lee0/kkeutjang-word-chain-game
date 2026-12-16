@@ -9,8 +9,10 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.GraphicsConfiguration;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.LayoutManager;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
@@ -121,6 +123,32 @@ public final class Theme {
                 if (k.getID() == KeyEvent.KEY_PRESSED && !b.getModel().isPressed()) Sound.press();
             }
         }, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
+    }
+
+    /**
+     * 화면을 바꿀 때 새 창을 이전 창이 있던 자리에 둔다 (매번 화면 가운데로 튀지 않게).
+     * 창 크기가 달라도 가운데를 맞추고, 화면(작업 표시줄 제외) 밖으로 나가지 않게 당긴다.
+     * 그래서 창을 화면 왼쪽 절반에 붙여 두었다면 다음 창도 왼쪽에 뜬다.
+     */
+    public static void placeLike(Window next, Window prev) {
+        if (prev == null) {
+            next.setLocationRelativeTo(null);
+            return;
+        }
+        Rectangle p = prev.getBounds();
+        GraphicsConfiguration gc = prev.getGraphicsConfiguration();
+        Rectangle screen = gc.getBounds();
+        Insets bar = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        int x = p.x + (p.width - next.getWidth()) / 2;
+        int y = p.y + (p.height - next.getHeight()) / 2;
+        x = fit(x, screen.x + bar.left, screen.x + screen.width - bar.right - next.getWidth());
+        y = fit(y, screen.y + bar.top, screen.y + screen.height - bar.bottom - next.getHeight());
+        next.setLocation(x, y);
+    }
+
+    // value를 [min, max] 안으로. 창이 화면보다 크면 왼쪽(위쪽)에 맞춘다
+    private static int fit(int value, int min, int max) {
+        return Math.max(min, Math.min(value, max));
     }
 
     /** 알림 창. 기본 알림 창 대신 도트 모양 창과 도트 버튼을 쓴다. Enter나 Esc로도 닫힌다 */

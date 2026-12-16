@@ -290,8 +290,8 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             }
             case Protocol.ROOM_LEFT -> {
                 Music.play(MusicTracks.menu()); // 게임 도중에 나와도 메뉴 곡으로
+                lobby.returnToLobby(this); // 닫기 전에 이 창 자리를 넘겨준다
                 dispose();
-                lobby.returnToLobby();
             }
             default -> { } // ROOM_LIST 등 로비용 메시지는 무시
         }

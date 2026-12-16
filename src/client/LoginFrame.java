@@ -127,6 +127,7 @@ public class LoginFrame extends JFrame implements ServerConnection.MessageListen
             case Protocol.WELCOME -> {
                 MainFrame main = new MainFrame(connection, body); // body: 서버가 확정한 닉네임
                 connection.setListener(main);
+                Theme.placeLike(main, this);
                 main.setVisible(true);
                 Sound.login();
                 dispose();

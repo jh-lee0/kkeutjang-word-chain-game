@@ -9,6 +9,7 @@ import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.Window;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
@@ -215,6 +216,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
         GameClient game = new GameClient(connection, this, username,
                 f[1], Integer.parseInt(f[2]), Integer.parseInt(f[3]), Integer.parseInt(f[4]));
         connection.setListener(game); // 이후 서버 메시지는 게임 화면이 받는다
+        Theme.placeLike(game, this);
         game.setVisible(true);
         setVisible(false);
     }
@@ -226,14 +228,15 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
     }
 
     // 게임 화면에서 방을 나왔을 때 호출된다
-    public void returnToLobby() {
+    public void returnToLobby(Window from) {
         connection.setListener(this);
+        Theme.placeLike(this, from);
         enter();
     }
 
     private void backToMain() {
         setVisible(false);
-        main.returnToMain();
+        main.returnToMain(this);
     }
 
     public void exitApp() {

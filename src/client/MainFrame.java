@@ -11,6 +11,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
@@ -141,13 +142,15 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
     private void openLobby() {
         if (lobby == null) lobby = new LobbyFrame(connection, this, username);
         connection.setListener(lobby);
+        Theme.placeLike(lobby, this);
         lobby.enter();
         setVisible(false);
     }
 
     // 로비에서 [메인으로]를 눌렀을 때. 그사이 게임을 했을 수 있으니 전적을 다시 받는다
-    public void returnToMain() {
+    public void returnToMain(Window from) {
         connection.setListener(this);
+        Theme.placeLike(this, from);
         requestRecord();
         setVisible(true);
     }

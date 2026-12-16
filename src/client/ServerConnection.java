@@ -45,9 +45,9 @@ public class ServerConnection {
         this.listener = listener;
     }
 
-    // 닉네임을 보내고 수신 스레드를 시작한다 (첫 화면의 listener를 정한 뒤에 부른다)
-    public void start(String username) {
-        send(Protocol.JOIN, username);
+    // 닉네임과 캐릭터를 보내고 수신 스레드를 시작한다 (첫 화면의 listener를 정한 뒤에 부른다)
+    public void start(String username, int character) {
+        send(Protocol.JOIN, username, String.valueOf(character));
         Thread reader = new Thread(this::receiveLoop);
         reader.setDaemon(true);
         reader.start();

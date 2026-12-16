@@ -17,21 +17,22 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
 /**
- * 메인 화면. 로그인하면 처음 나오는 화면으로, 게임 시작(로비), 랭킹, 게임 방법, 설정, 종료 메뉴가 있다.
+ * 메인 화면. 로그인하면 처음 나오는 화면으로, 게임 시작(로비), 캐릭터, 랭킹, 게임 방법, 설정, 종료 메뉴가 있다.
  * 로비에서 [메인으로]를 누르면 다시 이 화면으로 돌아온다.
  */
 public class MainFrame extends JFrame implements ServerConnection.MessageListener {
     private final ServerConnection connection;
-    private final JLabel lblWelcome = Theme.label("접속 중...", Theme.BODY_BOLD, Theme.ACCENT);
-    private String username = "";
+    private final JLabel lblWelcome = Theme.label("", Theme.BODY_BOLD, Theme.ACCENT);
+    private final String username;
     private LobbyFrame lobby;              // 처음 [게임 시작]을 누를 때 만든다
     private RankingDialog rankingDialog;   // 랭킹 창이 열려 있는 동안 서버 응답을 넘겨준다
 
-    public MainFrame(ServerConnection connection) {
+    public MainFrame(ServerConnection connection, String username) {
         this.connection = connection;
+        this.username = username;
 
-        setTitle("끝장");
-        setSize(440, 700);
+        setTitle("끝장 (" + username + ")");
+        setSize(440, 760);
         setLocationRelativeTo(null);
         setResizable(false);
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
@@ -48,7 +49,11 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
 
         root.add(buildHeader(), BorderLayout.NORTH);
         root.add(buildMenu(), BorderLayout.CENTER);
+        lblWelcome.setText(username + "님, 환영합니다");
         lblWelcome.setHorizontalAlignment(SwingConstants.CENTER);
+        lblWelcome.setHorizontalTextPosition(SwingConstants.RIGHT);
+        lblWelcome.setIconTextGap(10);
+        showCharacter();
         root.add(lblWelcome, BorderLayout.SOUTH);
     }
 
@@ -70,9 +75,10 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
     }
 
     private JPanel buildMenu() {
-        JPanel menu = new JPanel(new GridLayout(5, 1, 0, 12));
+        JPanel menu = new JPanel(new GridLayout(6, 1, 0, 12));
         menu.setOpaque(false);
         menu.add(menuButton("게임 시작", Theme.PRIMARY, this::openLobby));
+        menu.add(menuButton("캐릭터", Theme.NEUTRAL, this::openCharacter));
         menu.add(menuButton("랭킹", Theme.NEUTRAL, this::openRanking));
         menu.add(menuButton("게임 방법", Theme.NEUTRAL, () -> new HelpDialog(this).setVisible(true)));
         menu.add(menuButton("설정", Theme.NEUTRAL, () -> new SettingsDialog(this).setVisible(true)));
@@ -102,6 +108,21 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         setVisible(true);
     }
 
+    // 캐릭터를 고르면 저장하고 서버에 알린다 (다음 접속 때도 같은 캐릭터로 들어간다)
+    private void openCharacter() {
+        int before = CharacterDialog.saved();
+        int chosen = CharacterDialog.choose(this, before);
+        if (chosen == before) return;
+        Settings.set(Settings.CHARACTER, chosen);
+        connection.send(Protocol.CHARACTER, String.valueOf(chosen));
+        showCharacter();
+    }
+
+    // 환영 문구 옆에 내 캐릭터를 보여 준다
+    private void showCharacter() {
+        lblWelcome.setIcon(Images.icon("char" + CharacterDialog.saved() + "_idle", 2));
+    }
+
     // 창을 연 뒤 요청한다. 응답은 창이 열려 있는 동안 onMessage로 와서 창에 채워진다
     private void openRanking() {
         rankingDialog = new RankingDialog(this);
@@ -118,11 +139,6 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
     @Override
     public void onMessage(String cmd, String body) {
         switch (cmd) {
-            case Protocol.WELCOME -> {
-                username = body; // 서버가 확정한 닉네임 (겹치면 번호가 붙어 올 수 있음)
-                lblWelcome.setText(username + "님, 환영합니다");
-                setTitle("끝장 (" + username + ")");
-            }
             case Protocol.RANKING -> {
                 if (rankingDialog != null) rankingDialog.showRanking(body, username);
             }

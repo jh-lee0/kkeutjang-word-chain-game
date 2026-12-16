@@ -71,7 +71,8 @@ public class GameServer {
         }
     }
 
-    // 닉네임을 정리하고, 이미 있는 이름이면 뒤에 번호를 붙여 겹치지 않게 한 뒤 사용자에게 정해 준다.
+    // 닉네임을 정리해서 사용자에게 정해 준다. 이미 접속 중인 이름이면 null을 돌려준다.
+    // 랭킹이 닉네임으로 쌓이므로, 같은 이름 두 명이 동시에 있으면 누구의 기록인지 알 수 없다.
     // 검사와 등록을 한 락 안에서 해야 같은 이름 두 명이 동시에 통과하지 않는다.
     public synchronized String registerName(UserService user, String requested) {
         // 메시지 구분자(| , ;)가 이름에 들어가면 명단 파싱이 깨지므로 지운다.
@@ -80,13 +81,9 @@ public class GameServer {
         if (base.isEmpty()) base = "손님";
         if (base.length() > 10) base = base.substring(0, 10);
 
-        String name = base;
-        int suffix = 2;
-        while (isNameTaken(name)) {
-            name = base + suffix++;
-        }
-        user.setUsername(name);
-        return name;
+        if (isNameTaken(base)) return null;
+        user.setUsername(base);
+        return base;
     }
 
     private boolean isNameTaken(String name) {
@@ -139,7 +136,9 @@ public class GameServer {
     public synchronized void removeUser(UserService user) {
         leaveRoom(user);
         users.remove(user);
-        System.out.println(user.getUsername() + " 퇴장. 현재 접속자 수: " + users.size());
+        if (!user.getUsername().isEmpty()) { // 닉네임 등록 전에 끊긴 사람(거절된 접속)은 알리지 않는다
+            System.out.println(user.getUsername() + " 퇴장. 현재 접속자 수: " + users.size());
+        }
     }
 
     // 방 목록 문자열: 번호,제목,제한시간,체력,인원,최대인원,게임중여부 를 ; 로 이어 붙인다

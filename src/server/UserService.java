@@ -18,6 +18,7 @@ public class UserService extends Thread {
     private volatile String username = "";
     private int hp = 3; // 기본 체력 3
     private volatile Room room;  // 지금 들어가 있는 방 (로비에 있으면 null)
+    private volatile int character = 0;        // 고른 캐릭터 번호 (0 ~ 3)
     private String item = Protocol.ITEM_HEAL; // 게임 전에 고른 아이템
     private boolean itemUsed = false;          // 이번 판에 아이템을 썼는지
     private final Object writeLock = new Object(); // 여러 스레드가 동시에 보내도 메시지가 섞이지 않게 하는 락
@@ -52,6 +53,10 @@ public class UserService extends Thread {
 
     public void setUsername(String username) {
         this.username = username;
+    }
+
+    public int getCharacter() {
+        return character;
     }
 
     // 체력 관련 메서드
@@ -128,6 +133,7 @@ public class UserService extends Thread {
             case Protocol.JOIN -> handleJoin(body);
             case Protocol.ROOM_LIST -> writeOne(server.buildRoomList());
             case Protocol.RANKING -> writeOne(server.buildRanking(username));
+            case Protocol.CHARACTER -> handleCharacter(body);
             case Protocol.CREATE_ROOM -> handleCreateRoom(body);
             case Protocol.JOIN_ROOM -> handleJoinRoom(body);
             case Protocol.LEAVE_ROOM -> server.leaveRoom(this);
@@ -137,14 +143,36 @@ public class UserService extends Thread {
         }
     }
 
-    // 접속 직후 닉네임 등록 → 로비에 들어오므로 방 목록을 보내 준다.
-    // 이름이 겹치거나 구분자가 들어 있으면 서버가 고친 이름을 WELCOME으로 알려 준다.
-    private void handleJoin(String requestedName) {
+    // JOIN|닉네임|캐릭터번호. 접속 직후 닉네임 등록 → 로비에 들어오므로 방 목록을 보내 준다.
+    // 구분자가 들어 있으면 서버가 고친 이름을 WELCOME으로 알려 주고, 이미 접속 중인 이름이면 거절한다.
+    private void handleJoin(String body) {
         if (!username.isEmpty()) return; // 이미 등록됨
-        server.registerName(this, requestedName);
+        String[] f = body.split("\\|");
+        if (f.length > 1) character = parseCharacter(f[1]);
+        if (server.registerName(this, f.length > 0 ? f[0] : "") == null) {
+            writeOne(Protocol.make(Protocol.JOIN_FAIL, "이미 접속 중인 닉네임입니다. 다른 닉네임을 입력하세요."));
+            return;
+        }
         System.out.println(username + " 입장. 현재 접속자 수: " + server.getUserCount());
         writeOne(Protocol.make(Protocol.WELCOME, username));
         writeOne(server.buildRoomList());
+    }
+
+    // CHARACTER|번호. 방 안에서 바꾸면 방 사람들 화면에도 바로 바뀐다
+    private void handleCharacter(String body) {
+        character = parseCharacter(body);
+        Room myRoom = room;
+        if (myRoom != null) myRoom.characterChanged();
+    }
+
+    // 범위를 벗어나거나 숫자가 아니면 0번 캐릭터
+    private static int parseCharacter(String text) {
+        try {
+            int n = Integer.parseInt(text.trim());
+            return n >= 0 && n < Protocol.CHARACTER_COUNT ? n : 0;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     // CREATE_ROOM|제목|제한시간|체력|최대인원

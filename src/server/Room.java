@@ -118,14 +118,24 @@ public class Room {
         return Protocol.make(Protocol.CHAT, text);
     }
 
-    // 방 참가자 명단을 방 사람들에게 보낸다 (PLAYERS|이름1,이름2,...  맨 앞이 방장)
+    // 방 참가자 명단을 방 사람들에게 보낸다 (PLAYERS|이름1,이름2,...|캐릭터1,캐릭터2,...  맨 앞이 방장)
     private void broadcastPlayers() {
-        StringBuilder sb = new StringBuilder();
+        StringBuilder names = new StringBuilder();
+        StringBuilder chars = new StringBuilder();
         for (UserService u : users) {
-            if (sb.length() > 0) sb.append(',');
-            sb.append(u.getUsername());
+            if (names.length() > 0) {
+                names.append(',');
+                chars.append(',');
+            }
+            names.append(u.getUsername());
+            chars.append(u.getCharacter());
         }
-        broadcast(Protocol.make(Protocol.PLAYERS, sb));
+        broadcast(Protocol.make(Protocol.PLAYERS, names, chars));
+    }
+
+    // 방 안의 누군가가 캐릭터를 바꿨을 때 명단을 다시 보낸다
+    public synchronized void characterChanged() {
+        broadcastPlayers();
     }
 
     // ===== 게임 진행 =====

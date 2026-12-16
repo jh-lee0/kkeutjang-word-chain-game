@@ -43,6 +43,7 @@ public class GameBoard extends JComponent {
 
     // 게임 상태
     private List<String> players = new ArrayList<>();
+    private Map<String, Integer> characters = new HashMap<>(); // 이름 → 캐릭터 번호 (각자 메인 화면에서 고름)
     private Map<String, Integer> hp = new HashMap<>();
     private String me = "";
     private final int maxHp;
@@ -95,8 +96,9 @@ public class GameBoard extends JComponent {
 
     // ===== GameClient가 부르는 setter =====
 
-    public void setPlayers(List<String> players, Map<String, Integer> hp, String me) {
+    public void setPlayers(List<String> players, Map<String, Integer> characters, Map<String, Integer> hp, String me) {
         this.players = new ArrayList<>(players);
+        this.characters = new HashMap<>(characters);
         this.hp = new HashMap<>(hp);
         this.me = me;
     }
@@ -324,7 +326,8 @@ public class GameBoard extends JComponent {
             String pose = pose(name, now);
             int shake = pose.equals("panic") ? ((now / 50) % 2 == 0 ? scale : -scale) : 0;
             int hop = pose.equals("win") ? (int) Math.abs(Math.sin(now / 160.0) * 3) * scale : 0;
-            Images.drawAt(g, "char" + (i % 4) + "_" + pose, cx - 12 * scale + shake, top - hop, scale);
+            int character = characters.getOrDefault(name, i % 4);
+            Images.drawAt(g, "char" + character + "_" + pose, cx - 12 * scale + shake, top - hop, scale);
             if (name.equals(winner)) Images.draw(g, "crown", cx, top - hop - 2 * scale, scale);
         }
 

@@ -39,6 +39,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     // 게임 상태 (서버 메시지로만 바뀐다)
     private final List<String> players = new ArrayList<>();      // 방 참가자 (0번이 방장)
     private final Map<String, Integer> hpMap = new HashMap<>();   // 이름 → 체력
+    private final Map<String, Integer> characterMap = new HashMap<>(); // 이름 → 고른 캐릭터 번호
     private final List<String> wordChain = new ArrayList<>();     // 이번 판에 이어진 단어
     private String currentTurn = "";
     private boolean gameRunning = false;
@@ -309,11 +310,21 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         }
     }
 
-    // PLAYERS|이름1,이름2,...
+    // PLAYERS|이름1,이름2,...|캐릭터1,캐릭터2,...  (두 목록은 같은 순서)
     private void onPlayers(String body) {
+        String[] f = body.split("\\|");
+        String[] names = f[0].split(",");
+        String[] chars = f.length > 1 ? f[1].split(",") : new String[0];
         players.clear();
-        for (String name : body.split(",")) {
-            if (!name.isEmpty()) players.add(name);
+        characterMap.clear();
+        for (int i = 0; i < names.length; i++) {
+            if (names[i].isEmpty()) continue;
+            players.add(names[i]);
+            try {
+                characterMap.put(names[i], Integer.parseInt(chars[i]));
+            } catch (ArrayIndexOutOfBoundsException | NumberFormatException e) {
+                characterMap.put(names[i], i % Protocol.CHARACTER_COUNT); // 없으면 자리 순서대로
+            }
         }
         hpMap.keySet().retainAll(players);
         for (String name : players) {
@@ -435,7 +446,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     }
 
     private void refreshBoard() {
-        board.setPlayers(players, hpMap, username);
+        board.setPlayers(players, characterMap, hpMap, username);
         board.setState(currentTurn, gameRunning);
     }
 

@@ -9,8 +9,8 @@ import java.io.OutputStream;
 import java.util.Properties;
 
 /**
- * 사용자 설정(효과음, 배경음). 사용자 폴더의 파일에 저장해서 프로그램을 다시 켜도 유지된다.
- * 설정은 내 컴퓨터에서만 쓰는 값이라 서버에 보내지 않는다.
+ * 사용자 설정(효과음, 배경음, 캐릭터). 사용자 폴더의 파일에 저장해서 프로그램을 다시 켜도 유지된다.
+ * 소리 설정은 내 컴퓨터에서만 쓰는 값이라 서버에 보내지 않는다. 캐릭터는 접속할 때 서버에 알린다.
  */
 public final class Settings {
     private static final File FILE = new File(System.getProperty("user.home"), "kkeutjang-settings.properties");
@@ -20,6 +20,7 @@ public final class Settings {
     public static final String SFX_VOLUME = "sfxVolume";   // 0 ~ 100
     public static final String BGM_ON = "bgmOn";
     public static final String BGM_VOLUME = "bgmVolume";   // 0 ~ 100
+    public static final String CHARACTER = "character";    // 고른 캐릭터 번호 0 ~ 3 (다음 접속 때도 같은 캐릭터)
 
     private Settings() {}
 

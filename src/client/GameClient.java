@@ -277,7 +277,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             }
             case Protocol.HINT -> {
                 setStatus("탐지기 결과: '" + body + "' (으)로 이어 갈 수 있습니다", Theme.INFO);
-                board.popup(username, body, Theme.INFO);
+                board.setHint(body); // 내 차례가 끝날 때까지 게임판에 크게 보여 준다
             }
             case Protocol.ROOM_LEFT -> {
                 dispose();
@@ -356,6 +356,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         }
         currentTurn = name;
         setStatus(" ", Theme.DANGER);
+        board.setHint(null); // 탐지기 결과는 그 차례에만 쓸 수 있다
         boolean myTurn = name.equals(username);
         String rule = nextLetterRule();
         String lastWord = wordChain.isEmpty() ? "첫 단어" : wordChain.get(wordChain.size() - 1);
@@ -401,6 +402,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         gameRunning = false;
         currentTurn = "";
         board.setWinner(winner);
+        board.setHint(null);
         board.setHeader("게임 종료", false,
                 winner.equals(username) ? "축하합니다! 최후의 1인입니다" : "최후의 승자: " + winner, Theme.ACCENT);
         Sound.win();

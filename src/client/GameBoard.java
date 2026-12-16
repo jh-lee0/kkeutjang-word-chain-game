@@ -50,6 +50,8 @@ public class GameBoard extends JComponent {
     private String currentTurn = "";
     private boolean running = false;
     private String winner = null;
+    private String hint = null;   // 탐지기 결과 단어
+    private long hintAt;
     private int remaining;          // 서버가 마지막으로 알려 준 남은 초
     private long remainingAt;       // 그 값을 받은 시각 (타이머를 부드럽게 줄이는 데 씀)
 
@@ -129,6 +131,12 @@ public class GameBoard extends JComponent {
         this.subColor = subColor;
     }
 
+    // 탐지기로 찾은 단어. 내 차례가 끝날 때까지 제시어판 왼쪽에 크게 보여 준다 (null이면 지움)
+    public void setHint(String word) {
+        hint = word;
+        hintAt = System.currentTimeMillis();
+    }
+
     public void setWinner(String winner) {
         this.winner = winner;
         this.running = false;
@@ -166,6 +174,7 @@ public class GameBoard extends JComponent {
 
         Images.drawBackground(g2, "stage", w, h, bgScale);
         drawPlate(g2, w, now);
+        drawHint(g2, w, now);
         int ground = h - 20 * bgScale;   // 배경 그림의 땅(아래에서 20칸) 위치
         for (int i = 0; i < MAX_SEATS; i++) {
             drawSeat(g2, i, w, ground, scale, now);
@@ -177,6 +186,24 @@ public class GameBoard extends JComponent {
         drawPopups(g2, w, ground, scale, now);
         drawBubbles(g2, w, ground, scale, now);
         g2.dispose();
+    }
+
+    // 제시어판 왼쪽 빈자리에 탐지기 결과를 크게. 처음 0.8초는 테두리가 깜빡여 눈에 띄게 한다
+    private void drawHint(Graphics2D g, int w, long now) {
+        if (hint == null) return;
+        int px = (w - PLATE_W) / 2;
+        int boxW = Math.min(190, px - 16), boxH = PLATE_H + 24;
+        int bx = px - 12 - boxW, by = 10;
+        if (boxW < 100) return; // 창이 너무 좁으면 그리지 않는다 (아래 안내 글로 대신)
+        boolean blink = now - hintAt < 800 && (now / 120) % 2 == 0;
+        Theme.pixelBox(g, bx, by, boxW, boxH, blink ? Theme.INFO : Theme.SURFACE, false);
+
+        drawCentered(g, "탐지기 힌트", Theme.SMALL, Theme.INFO, bx + boxW / 2.0, by + 24);
+        Font font = Theme.WORD.deriveFont(32f);
+        while (g.getFontMetrics(font).stringWidth(hint) > boxW - 20 && font.getSize() > 12) {
+            font = font.deriveFont(font.getSize2D() - 2); // 긴 단어는 글자를 줄여서 상자 안에 넣는다
+        }
+        drawOutlined(g, hint, font, Theme.ACCENT, bx + boxW / 2.0, by + boxH / 2.0 + 14, 255);
     }
 
     private double slotX(int i, int w) {

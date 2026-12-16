@@ -344,7 +344,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         updateControls();
     }
 
-    // HP|이름|체력. 게임 중에 줄면 폭발, 늘면 회복 표시
+    // HP|이름|체력. 게임 중에 줄면 폭발 표시 (늘어나는 건 해체 키트뿐이라 아이템 사용 때 "체력 +1"로 보여 준다)
     private void onHp(String body) {
         String[] f = body.split("\\|");
         if (f.length < 2) return;
@@ -357,8 +357,6 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             board.explode(name);
             board.popup(name, hp <= 0 ? "탈락!" : "-1", Theme.DANGER);
             Sound.boom();
-        } else if (gameRunning && hp > before) {
-            board.popup(name, "+1", Theme.SUCCESS);
         }
         refreshBoard();
         updateControls();
@@ -443,9 +441,15 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         String[] f = body.split("\\|");
         if (f.length < 2) return;
         if (f[0].equals(username)) itemUsed = true;
-        board.popup(f[0], Items.name(f[1]), Theme.ACCENT);
-        if (f[1].equals(Protocol.ITEM_HALVE) && !currentTurn.isEmpty()) {
-            board.popup(currentTurn, "시간 절반!", Theme.DANGER);
+        // 머리 위에는 아이템 이름 대신 효과를 띄운다 (누가 무엇을 썼는지는 채팅창에 남는다)
+        switch (f[1]) {
+            case Protocol.ITEM_HEAL -> board.popup(f[0], "체력 +1", Theme.SUCCESS);
+            case Protocol.ITEM_HINT -> board.popup(f[0], "단어 탐지!", Theme.INFO);
+            case Protocol.ITEM_HALVE -> {
+                board.popup(f[0], "심지 싹둑!", Theme.ACCENT);
+                if (!currentTurn.isEmpty()) board.popup(currentTurn, "시간 절반!", Theme.DANGER);
+            }
+            default -> { }
         }
         Sound.item();
         updateControls();

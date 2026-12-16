@@ -401,18 +401,15 @@ public class GameBoard extends JComponent {
 
     // 머리 위로 떠오르며 사라지는 글자 (정답, 아이템, 체력 변화)
     private void drawPopups(Graphics2D g, int w, int ground, int scale, long now) {
-        Iterator<Popup> it = popups.iterator();
-        while (it.hasNext()) {
-            Popup p = it.next();
+        popups.removeIf(p -> now - p.at() >= POPUP_MS || !players.contains(p.name()));
+        Map<String, Integer> stacked = new HashMap<>(); // 같은 사람 머리 위에 이미 뜬 글자 수
+        for (Popup p : popups) {
             double t = (now - p.at()) / (double) POPUP_MS;
             int idx = players.indexOf(p.name());
-            if (t >= 1 || idx < 0) {
-                it.remove();
-                continue;
-            }
-            int y = (int) (spriteTop(ground, scale) + 40 - 50 * t) / 3 * 3;  // 3px 단위로 올라가 도트 느낌
+            int row = stacked.merge(p.name(), 1, Integer::sum) - 1; // 먼저 뜬 글자가 있으면 한 줄 위에 띄워 겹치지 않게
+            int y = (int) (spriteTop(ground, scale) + 40 - 50 * t - row * 34) / 3 * 3;  // 3px 단위로 올라가 도트 느낌
             int a = (int) (255 * Math.min(1, (1 - t) * 2));
-            drawOutlined(g, p.text(), Theme.TITLE, Theme.alpha(p.color(), a), slotX(idx, w) - 50, y, a);
+            drawOutlined(g, p.text(), Theme.TITLE, Theme.alpha(p.color(), a), slotX(idx, w), y, a);
         }
     }
 

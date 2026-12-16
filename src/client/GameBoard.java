@@ -172,9 +172,10 @@ public class GameBoard extends JComponent {
         }
         drawBomb(g2, w, ground, scale, now);
         drawExplosion(g2, w, ground, scale, now);
+        // 승리 띠는 말풍선과 팝업보다 먼저 그린다. 나중에 그리면 승자의 말풍선이 띠에 가려진다
+        if (winner != null) drawWinner(g2, w, ground, scale);
         drawPopups(g2, w, ground, scale, now);
         drawBubbles(g2, w, ground, scale, now);
-        if (winner != null) drawWinner(g2, w, ground, scale);
         g2.dispose();
     }
 

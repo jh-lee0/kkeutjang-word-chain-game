@@ -8,6 +8,9 @@ import java.io.IOException;
 import java.net.Socket;
 
 public class UserService extends Thread {
+    private static final int MAX_CHAT_LENGTH = 100; // 채팅 한 번에 보낼 수 있는 글자 수
+    private static final int MAX_WORD_LENGTH = 30;  // 단어 최대 글자 수 (사전 단어보다 충분히 길게)
+
     private Socket socket; // 이 사용자와 연결된 소켓
     private GameServer server; // users 명단에 접근하기 위해 서버 참조
     private DataInputStream dis;
@@ -102,7 +105,13 @@ public class UserService extends Thread {
             while (true) {
                 String msg = dis.readUTF();                // 메시지 올 때까지 대기
                 String[] parts = msg.split("\\|", 2);      // "CHAT|안녕" → ["CHAT", "안녕"] 으로 분리
-                handleMessage(parts[0], parts.length > 1 ? parts[1] : "");
+                try {
+                    handleMessage(parts[0], parts.length > 1 ? parts[1] : "");
+                } catch (RuntimeException e) {
+                    // 메시지 하나 처리 중 오류가 나도 스레드가 죽지 않게 한다.
+                    // 스레드가 죽으면 이 사용자가 방에서 빠지지 않아 그 사람 차례에서 게임이 멈춘다
+                    System.out.println("메시지 처리 오류 (" + username + "): " + msg + " / " + e);
+                }
             }
         } catch (IOException e) {
             // 클라이언트가 창을 닫으면 readUTF에서 예외 발생 → 여기로 옴
@@ -133,14 +142,14 @@ public class UserService extends Thread {
         if (!username.isEmpty()) return; // 이미 등록됨
         server.registerName(this, requestedName);
         System.out.println(username + " 입장. 현재 접속자 수: " + server.getUserCount());
-        writeOne(Protocol.WELCOME + Protocol.SEP + username);
+        writeOne(Protocol.make(Protocol.WELCOME, username));
         writeOne(server.buildRoomList());
     }
 
     // CREATE_ROOM|제목|제한시간|체력|최대인원
     private void handleCreateRoom(String body) {
         if (room != null) {
-            writeOne(Protocol.ROOM_FAIL + Protocol.SEP + "이미 방에 들어가 있습니다.");
+            writeOne(Protocol.make(Protocol.ROOM_FAIL, "이미 방에 들어가 있습니다."));
             return;
         }
         String[] f = body.split("\\|");
@@ -154,25 +163,25 @@ public class UserService extends Thread {
             if (title.isEmpty()) title = username + "님의 방";
             if (title.length() > 20) title = title.substring(0, 20);
             if (timeLimit < 1 || hp < 1 || maxPlayers < 2 || maxPlayers > 4) {
-                writeOne(Protocol.ROOM_FAIL + Protocol.SEP + "방 설정 값이 올바르지 않습니다.");
+                writeOne(Protocol.make(Protocol.ROOM_FAIL, "방 설정 값이 올바르지 않습니다."));
                 return;
             }
             server.createRoom(this, title, timeLimit, hp, maxPlayers);
         } catch (ArrayIndexOutOfBoundsException | NumberFormatException e) {
-            writeOne(Protocol.ROOM_FAIL + Protocol.SEP + "방 만들기 형식이 올바르지 않습니다.");
+            writeOne(Protocol.make(Protocol.ROOM_FAIL, "방 만들기 형식이 올바르지 않습니다."));
         }
     }
 
     // JOIN_ROOM|방번호
     private void handleJoinRoom(String body) {
         if (room != null) {
-            writeOne(Protocol.ROOM_FAIL + Protocol.SEP + "이미 방에 들어가 있습니다.");
+            writeOne(Protocol.make(Protocol.ROOM_FAIL, "이미 방에 들어가 있습니다."));
             return;
         }
         try {
             server.joinRoom(this, Integer.parseInt(body.trim()));
         } catch (NumberFormatException e) {
-            writeOne(Protocol.ROOM_FAIL + Protocol.SEP + "방 번호가 올바르지 않습니다.");
+            writeOne(Protocol.make(Protocol.ROOM_FAIL, "방 번호가 올바르지 않습니다."));
         }
     }
 
@@ -180,15 +189,20 @@ public class UserService extends Thread {
     private void handleRoomCommand(String cmd, String body) {
         Room myRoom = room;
         if (myRoom == null) {
-            writeOne(Protocol.CHAT + Protocol.SEP + "[알림] 먼저 방에 들어가야 합니다.");
+            writeOne(Protocol.make(Protocol.CHAT, "[알림] 먼저 방에 들어가야 합니다."));
             return;
         }
         switch (cmd) {
-            case Protocol.CHAT -> myRoom.broadcast(Protocol.CHAT + Protocol.SEP + username + ": " + body);
-            case Protocol.WORD -> myRoom.processWord(this, body);
+            case Protocol.CHAT -> myRoom.broadcast(Protocol.make(Protocol.CHAT, username + ": " + limit(body, MAX_CHAT_LENGTH)));
+            case Protocol.WORD -> myRoom.processWord(this, limit(body, MAX_WORD_LENGTH));
             case Protocol.START -> myRoom.startGame(this);
             case Protocol.ITEM_SELECT -> myRoom.selectItem(this, body.trim());
             case Protocol.ITEM_USE -> myRoom.useItem(this);
         }
+    }
+
+    // 너무 긴 글은 자른다. writeUTF는 한 번에 64KB까지만 보낼 수 있어, 아주 긴 글은 다른 사람에게 전달되지 않는다
+    private static String limit(String text, int max) {
+        return text.length() > max ? text.substring(0, max) : text;
     }
 }

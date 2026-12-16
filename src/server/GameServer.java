@@ -21,7 +21,13 @@ public class GameServer {
 
     // 단어 사전 파일 경로는 실행할 때 인자로 바꿀 수 있다
     public void start(String dictionaryPath) {
-        dictionary.loadDictionary(dictionaryPath);
+        // 사전이 비어 있으면 모든 단어가 오답이 되므로 서버를 켜지 않는다 (실행 폴더가 달라 경로를 못 찾는 경우가 많다)
+        if (!dictionary.loadDictionary(dictionaryPath) || dictionary.getWordCount() == 0) {
+            System.out.println("단어 사전을 읽지 못해 서버를 종료합니다. 경로: "
+                    + new java.io.File(dictionaryPath).getAbsolutePath());
+            System.out.println("프로젝트 폴더에서 실행하거나, 사전 파일 경로를 실행 인자로 주세요.");
+            return;
+        }
 
         try (ServerSocket serverSocket = new ServerSocket(Protocol.PORT)) {
             System.out.println("서버 시작. 포트: " + Protocol.PORT);
@@ -41,8 +47,9 @@ public class GameServer {
     // 닉네임을 정리하고, 이미 있는 이름이면 뒤에 번호를 붙여 겹치지 않게 한 뒤 사용자에게 정해 준다.
     // 검사와 등록을 한 락 안에서 해야 같은 이름 두 명이 동시에 통과하지 않는다.
     public synchronized String registerName(UserService user, String requested) {
-        // 메시지 구분자(| , ;)가 이름에 들어가면 명단 파싱이 깨지므로 지운다
-        String base = requested.replaceAll("[|,;]", "").trim();
+        // 메시지 구분자(| , ;)가 이름에 들어가면 명단 파싱이 깨지므로 지운다.
+        // 대괄호도 지운다: 서버 알림이 "[입장]", "[퇴장]"처럼 시작해서, 이름으로 알림을 흉내 낼 수 없게 한다
+        String base = requested.replaceAll("[|,;\\[\\]]", "").trim();
         if (base.isEmpty()) base = "손님";
         if (base.length() > 10) base = base.substring(0, 10);
 
@@ -73,7 +80,7 @@ public class GameServer {
     public synchronized void joinRoom(UserService user, int roomId) {
         Room room = findRoom(roomId);
         if (room == null) {
-            user.writeOne(Protocol.ROOM_FAIL + Protocol.SEP + "존재하지 않는 방입니다.");
+            user.writeOne(Protocol.make(Protocol.ROOM_FAIL, "존재하지 않는 방입니다."));
             return;
         }
         enterRoom(user, room);
@@ -81,7 +88,7 @@ public class GameServer {
 
     private void enterRoom(UserService user, Room room) {
         if (!room.tryAddUser(user)) {
-            user.writeOne(Protocol.ROOM_FAIL + Protocol.SEP + "방이 가득 찼거나 게임이 진행 중입니다.");
+            user.writeOne(Protocol.make(Protocol.ROOM_FAIL, "방이 가득 찼거나 게임이 진행 중입니다."));
             return;
         }
         broadcastRoomList();

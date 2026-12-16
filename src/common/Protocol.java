@@ -39,4 +39,13 @@ public class Protocol {
     public static final String ITEM_HALVE = "HALVE"; // 심지 자르기: 지금 차례인 상대의 남은 시간 절반
 
     private Protocol() {} // 생성자를 private로 막아 객체 생성을 막는다
+
+    // 명령과 값들을 구분자로 이어 메시지 한 줄을 만든다. 예: make(HP, "철수", 2) → "HP|철수|2"
+    public static String make(String cmd, Object... fields) {
+        StringBuilder sb = new StringBuilder(cmd);
+        for (Object f : fields) {
+            sb.append(SEP).append(f);
+        }
+        return sb.toString();
+    }
 }

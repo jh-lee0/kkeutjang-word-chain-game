@@ -5,6 +5,7 @@ import common.Protocol;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 
 import javax.swing.SwingUtilities;
@@ -29,8 +30,12 @@ public class ServerConnection {
     private volatile MessageListener listener;
     private volatile boolean closing = false;
 
+    // 접속을 기다리는 최대 시간. 없는 IP를 넣어도 로그인 창이 오래 멈추지 않게 한다
+    private static final int CONNECT_TIMEOUT_MS = 3000;
+
     public ServerConnection(String ip, int port) throws IOException {
-        socket = new Socket(ip, port);
+        socket = new Socket();
+        socket.connect(new InetSocketAddress(ip, port), CONNECT_TIMEOUT_MS);
         dis = new DataInputStream(socket.getInputStream());
         dos = new DataOutputStream(socket.getOutputStream());
     }
@@ -73,12 +78,8 @@ public class ServerConnection {
 
     // 명령과 값들을 | 로 이어 보낸다. 예: send("CREATE_ROOM", "방제목", "15", "3", "4")
     public synchronized void send(String cmd, String... fields) {
-        StringBuilder sb = new StringBuilder(cmd);
-        for (String f : fields) {
-            sb.append(Protocol.SEP).append(f);
-        }
         try {
-            dos.writeUTF(sb.toString());
+            dos.writeUTF(Protocol.make(cmd, (Object[]) fields));
         } catch (IOException e) {
             System.out.println("전송 실패: " + e.getMessage());
         }

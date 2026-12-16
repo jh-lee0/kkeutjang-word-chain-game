@@ -54,13 +54,12 @@ public class Room {
     public synchronized boolean tryAddUser(UserService user) {
         if (isGameStarted || users.size() >= maxPlayers) return false;
 
-        user.writeOne(Protocol.ROOM_JOINED + Protocol.SEP + id + Protocol.SEP + title + Protocol.SEP
-                + turnTimeLimit + Protocol.SEP + startHp + Protocol.SEP + maxPlayers);
+        user.writeOne(Protocol.make(Protocol.ROOM_JOINED, id, title, turnTimeLimit, startHp, maxPlayers));
         users.add(user);
         user.setRoom(this);
         user.setHp(startHp);
-        user.writeOne(Protocol.ITEM_SET + Protocol.SEP + user.getItem()); // 새 방에서도 고른 아이템 유지
-        broadcast(Protocol.CHAT + Protocol.SEP + "[입장] " + user.getUsername() + "님이 들어왔습니다. ("
+        user.writeOne(Protocol.make(Protocol.ITEM_SET, user.getItem())); // 새 방에서도 고른 아이템 유지
+        notice("[입장] " + user.getUsername() + "님이 들어왔습니다. ("
                 + users.size() + "/" + maxPlayers + ")");
         broadcastPlayers();
         return true;
@@ -72,7 +71,7 @@ public class Room {
 
         users.remove(leftIndex);
         user.setRoom(null);
-        broadcast(Protocol.CHAT + Protocol.SEP + "[퇴장] " + user.getUsername() + "님이 나갔습니다.");
+        notice("[퇴장] " + user.getUsername() + "님이 나갔습니다.");
         broadcastPlayers();
 
         if (isGameStarted) {
@@ -104,6 +103,16 @@ public class Room {
         }
     }
 
+    // 채팅창에 보일 서버 알림을 방 사람 모두에게 보낸다
+    private void notice(String text) {
+        broadcast(chat(text));
+    }
+
+    // 한 사람에게만 보낼 채팅 메시지 (CHAT|내용)
+    private static String chat(String text) {
+        return Protocol.make(Protocol.CHAT, text);
+    }
+
     // 방 참가자 명단을 방 사람들에게 보낸다 (PLAYERS|이름1,이름2,...  맨 앞이 방장)
     private void broadcastPlayers() {
         StringBuilder sb = new StringBuilder();
@@ -111,7 +120,7 @@ public class Room {
             if (sb.length() > 0) sb.append(',');
             sb.append(u.getUsername());
         }
-        broadcast(Protocol.PLAYERS + Protocol.SEP + sb);
+        broadcast(Protocol.make(Protocol.PLAYERS, sb));
     }
 
     // ===== 게임 진행 =====
@@ -119,11 +128,11 @@ public class Room {
     public synchronized void startGame(UserService requester) {
         if (isGameStarted) return;
         if (users.isEmpty() || users.get(0) != requester) {
-            requester.writeOne(Protocol.CHAT + Protocol.SEP + "[알림] 방장만 게임을 시작할 수 있습니다.");
+            requester.writeOne(chat("[알림] 방장만 게임을 시작할 수 있습니다."));
             return;
         }
         if (users.size() < 2) {
-            requester.writeOne(Protocol.CHAT + Protocol.SEP + "[알림] 2명 이상 모여야 시작할 수 있습니다.");
+            requester.writeOne(chat("[알림] 2명 이상 모여야 시작할 수 있습니다."));
             return;
         }
 
@@ -136,13 +145,13 @@ public class Room {
         for (UserService user : users) {
             user.setHp(startHp);
             user.setItemUsed(false);
-            broadcast(Protocol.HP + Protocol.SEP + user.getUsername() + Protocol.SEP + user.getHp());
+            broadcast(Protocol.make(Protocol.HP, user.getUsername(), user.getHp()));
         }
 
         UserService firstUser = users.get(currentTurnIndex);
-        broadcast(Protocol.CHAT + Protocol.SEP + "=== 끝말잇기 게임이 시작되었습니다! ===");
-        broadcast(Protocol.TURN + Protocol.SEP + firstUser.getUsername());
-        broadcast(Protocol.CHAT + Protocol.SEP + "[턴 안내] " + firstUser.getUsername() + "님의 차례입니다. 첫 단어를 입력하세요!");
+        notice("=== 끝말잇기 게임이 시작되었습니다! ===");
+        broadcast(Protocol.make(Protocol.TURN, firstUser.getUsername()));
+        notice("[턴 안내] " + firstUser.getUsername() + "님의 차례입니다. 첫 단어를 입력하세요!");
 
         startTurnTimer();
         onStatusChanged.run();
@@ -151,26 +160,26 @@ public class Room {
     // 단어 판정: 오답이면 경고만 주고, 타이머가 끝났을 때만 체력을 깎는다
     public synchronized void processWord(UserService sender, String word) {
         if (!isGameStarted) {
-            sender.writeOne(Protocol.CHAT + Protocol.SEP + "[알림] 게임이 아직 시작되지 않았습니다.");
+            sender.writeOne(chat("[알림] 게임이 아직 시작되지 않았습니다."));
             return;
         }
 
         UserService currentTurnUser = users.get(currentTurnIndex);
         if (sender != currentTurnUser) {
-            sender.writeOne(Protocol.CHAT + Protocol.SEP + "[경고] 지금은 " + currentTurnUser.getUsername() + "님의 차례입니다!");
+            sender.writeOne(chat("[경고] 지금은 " + currentTurnUser.getUsername() + "님의 차례입니다!"));
             return;
         }
 
         word = word.trim();
         String failReason = validateWord(word);
         if (failReason != null) {
-            sender.writeOne(Protocol.RESULT + Protocol.SEP + "FAIL" + Protocol.SEP + failReason);
+            sender.writeOne(Protocol.make(Protocol.RESULT, "FAIL", failReason));
             return;
         }
 
         usedWords.add(word);
         currentWord = word;
-        broadcast(Protocol.RESULT + Protocol.SEP + "OK" + Protocol.SEP + sender.getUsername() + Protocol.SEP + word);
+        broadcast(Protocol.make(Protocol.RESULT, "OK", sender.getUsername(), word));
 
         nextTurn();
     }
@@ -208,13 +217,13 @@ public class Room {
         } while (!users.get(currentTurnIndex).isSurviving() && count <= users.size());
 
         UserService nextUser = users.get(currentTurnIndex);
-        broadcast(Protocol.TURN + Protocol.SEP + nextUser.getUsername());
+        broadcast(Protocol.make(Protocol.TURN, nextUser.getUsername()));
 
         if (currentWord.isEmpty()) {
-            broadcast(Protocol.CHAT + Protocol.SEP + "[턴 안내] 다음 차례는 " + nextUser.getUsername() + "님입니다. 첫 단어를 입력하세요!");
+            notice("[턴 안내] 다음 차례는 " + nextUser.getUsername() + "님입니다. 첫 단어를 입력하세요!");
         } else {
             char nextChar = currentWord.charAt(currentWord.length() - 1);
-            broadcast(Protocol.CHAT + Protocol.SEP + "[턴 안내] 다음 차례는 " + nextUser.getUsername() + "님입니다. ('" + WordRule.startLetters(nextChar) + "'(으)로 시작)");
+            notice("[턴 안내] 다음 차례는 " + nextUser.getUsername() + "님입니다. ('" + WordRule.startLetters(nextChar) + "'(으)로 시작)");
         }
 
         startTurnTimer();
@@ -228,7 +237,7 @@ public class Room {
         remainingTime = turnTimeLimit;
         timerThread = new Thread(() -> {
             while (timerRunning) {
-                broadcast(Protocol.TIME + Protocol.SEP + getRemainingTime());
+                broadcast(Protocol.make(Protocol.TIME, getRemainingTime()));
                 try {
                     Thread.sleep(1000);
                 } catch (InterruptedException e) {
@@ -270,13 +279,13 @@ public class Room {
         if (!isGameStarted || users.isEmpty()) return;
 
         UserService currentTurnUser = users.get(currentTurnIndex);
-        broadcast(Protocol.CHAT + Protocol.SEP + "[시간 초과] " + currentTurnUser.getUsername() + "님이 시간 내에 단어를 입력하지 못했습니다!");
+        notice("[시간 초과] " + currentTurnUser.getUsername() + "님이 시간 내에 단어를 입력하지 못했습니다!");
 
         currentTurnUser.decreaseHp();
-        broadcast(Protocol.HP + Protocol.SEP + currentTurnUser.getUsername() + Protocol.SEP + currentTurnUser.getHp());
+        broadcast(Protocol.make(Protocol.HP, currentTurnUser.getUsername(), currentTurnUser.getHp()));
 
         if (!currentTurnUser.isSurviving()) {
-            broadcast(Protocol.CHAT + Protocol.SEP + "[탈락] " + currentTurnUser.getUsername() + "님의 체력이 0이 되어 탈락했습니다!");
+            notice("[탈락] " + currentTurnUser.getUsername() + "님의 체력이 0이 되어 탈락했습니다!");
         }
 
         nextTurn();
@@ -287,14 +296,14 @@ public class Room {
     // 게임 전에만 아이템을 고를 수 있다
     public synchronized void selectItem(UserService user, String type) {
         if (isGameStarted) {
-            user.writeOne(Protocol.ITEM_FAIL + Protocol.SEP + "게임 중에는 아이템을 바꿀 수 없습니다.");
+            user.writeOne(Protocol.make(Protocol.ITEM_FAIL, "게임 중에는 아이템을 바꿀 수 없습니다."));
             return;
         }
         if (!type.equals(Protocol.ITEM_HEAL) && !type.equals(Protocol.ITEM_HINT) && !type.equals(Protocol.ITEM_HALVE)) {
             return;
         }
         user.setItem(type);
-        user.writeOne(Protocol.ITEM_SET + Protocol.SEP + type);
+        user.writeOne(Protocol.make(Protocol.ITEM_SET, type));
     }
 
     // 게임 중 한 번 사용. 쓸 수 없는 상황이면 이유를 알려 주고 아이템은 남겨 둔다
@@ -304,11 +313,11 @@ public class Room {
             failReason = applyItem(user);
         }
         if (failReason != null) {
-            user.writeOne(Protocol.ITEM_FAIL + Protocol.SEP + failReason);
+            user.writeOne(Protocol.make(Protocol.ITEM_FAIL, failReason));
             return;
         }
         user.setItemUsed(true);
-        broadcast(Protocol.ITEM_USED + Protocol.SEP + user.getUsername() + Protocol.SEP + user.getItem());
+        broadcast(Protocol.make(Protocol.ITEM_USED, user.getUsername(), user.getItem()));
     }
 
     private String checkItemUsable(UserService user) {
@@ -325,22 +334,22 @@ public class Room {
             case Protocol.ITEM_HEAL -> {
                 if (user.getHp() >= startHp) return "체력이 이미 가득 차 있습니다.";
                 user.increaseHp();
-                broadcast(Protocol.HP + Protocol.SEP + user.getUsername() + Protocol.SEP + user.getHp());
-                broadcast(Protocol.CHAT + Protocol.SEP + "[아이템] " + user.getUsername() + "님이 해체 키트로 체력을 1 회복했습니다.");
+                broadcast(Protocol.make(Protocol.HP, user.getUsername(), user.getHp()));
+                notice("[아이템] " + user.getUsername() + "님이 해체 키트로 체력을 1 회복했습니다.");
             }
             case Protocol.ITEM_HINT -> {
                 if (!myTurn) return "탐지기는 내 차례에만 쓸 수 있습니다.";
                 char first = currentWord.isEmpty() ? 0 : currentWord.charAt(currentWord.length() - 1);
                 String hint = dictionary.findWord(first, usedWords);
                 if (hint == null) return "이어 갈 수 있는 단어를 찾지 못했습니다.";
-                user.writeOne(Protocol.HINT + Protocol.SEP + hint);
-                broadcast(Protocol.CHAT + Protocol.SEP + "[아이템] " + user.getUsername() + "님이 탐지기로 단어를 찾았습니다.");
+                user.writeOne(Protocol.make(Protocol.HINT, hint));
+                notice("[아이템] " + user.getUsername() + "님이 탐지기로 단어를 찾았습니다.");
             }
             case Protocol.ITEM_HALVE -> {
                 if (myTurn) return "심지 자르기는 상대 차례에만 쓸 수 있습니다.";
                 remainingTime = Math.max(1, remainingTime / 2);
-                broadcast(Protocol.TIME + Protocol.SEP + remainingTime);
-                broadcast(Protocol.CHAT + Protocol.SEP + "[아이템] " + user.getUsername() + "님이 "
+                broadcast(Protocol.make(Protocol.TIME, remainingTime));
+                notice("[아이템] " + user.getUsername() + "님이 "
                         + users.get(currentTurnIndex).getUsername() + "님의 심지를 잘랐습니다! (남은 시간 절반)");
             }
             default -> {
@@ -365,8 +374,8 @@ public class Room {
         isGameStarted = false;
         stopTimer();
         if (winner != null) {
-            broadcast(Protocol.GAME_OVER + Protocol.SEP + winner.getUsername());
-            broadcast(Protocol.CHAT + Protocol.SEP + "=== 게임 종료! 최후의 승자: " + winner.getUsername() + "님 ===");
+            broadcast(Protocol.make(Protocol.GAME_OVER, winner.getUsername()));
+            notice("=== 게임 종료! 최후의 승자: " + winner.getUsername() + "님 ===");
         }
         onStatusChanged.run();
         return true;

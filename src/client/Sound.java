@@ -78,15 +78,19 @@ public final class Sound {
         if (!enabled) return;
         player.schedule(() -> {
             if (!enabled) return;
+            Clip clip = null;
             try {
-                Clip clip = AudioSystem.getClip();
+                clip = AudioSystem.getClip();
                 clip.open(FORMAT, data, 0, data.length);
+                Clip opened = clip;
                 clip.addLineListener(e -> {
-                    if (e.getType() == LineEvent.Type.STOP) clip.close();
+                    if (e.getType() == LineEvent.Type.STOP) opened.close();
                 });
                 clip.start();
             } catch (Exception e) {
-                enabled = false; // 소리 장치가 없으면 조용히 끈다
+                // 소리가 겹쳐 잠깐 재생 줄이 모자라거나 소리 장치가 없으면 이 소리만 건너뛴다.
+                // 여기서 소리를 꺼 버리면 화면의 "소리 켬" 표시와 실제 상태가 달라진다
+                if (clip != null) clip.close();
             }
         }, delayMs, TimeUnit.MILLISECONDS);
     }

@@ -20,9 +20,9 @@ public final class Items {
 
     public static String description(String type) {
         return switch (type) {
-            case Protocol.ITEM_HEAL -> "체력 1 회복 (언제든)";
-            case Protocol.ITEM_HINT -> "이어 갈 단어 하나 보기 (내 차례)";
-            case Protocol.ITEM_HALVE -> "상대 남은 시간 절반 (상대 차례)";
+            case Protocol.ITEM_HEAL -> "체력을 1 회복합니다. 아무 때나 사용";
+            case Protocol.ITEM_HINT -> "이어 갈 단어를 하나 알려 줍니다. 내 차례에 사용";
+            case Protocol.ITEM_HALVE -> "상대의 남은 시간을 절반으로 줄입니다. 상대 차례에 사용";
             default -> "";
         };
     }

@@ -53,6 +53,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     private final JButton btnStart = Theme.button("게임 시작", Theme.SUCCESS);
     private final Theme.RoundButton[] itemButtons = new Theme.RoundButton[ITEM_TYPES.length];
     private final JLabel lblItemInfo = Theme.label(" ", Theme.BODY, Theme.TEXT_MUTED);
+    private final JLabel lblItemDesc = Theme.label(" ", Theme.BODY, Theme.ACCENT);   // 아이템 효과 설명
     private final JLabel lblStatus = Theme.label(" ", Theme.BODY_BOLD, Theme.DANGER);
     private final JTextArea txtLog = new JTextArea();
     private final JTextField txtChat = Theme.textField();
@@ -177,13 +178,26 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             b.setToolTipText(Items.description(type));
             b.setPreferredSize(new Dimension(138, 40));
             b.addActionListener(e -> onItemButton(type));
+            // 마우스를 올린 아이템의 설명을 미리 보여 주고, 내리면 내 아이템 설명으로 돌아간다
+            b.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseEntered(java.awt.event.MouseEvent e) {
+                    showItemDescription(type);
+                }
+
+                @Override
+                public void mouseExited(java.awt.event.MouseEvent e) {
+                    showItemDescription(myItem);
+                }
+            });
             itemButtons[i] = b;
             itemButtonsPanel.add(b);
         }
         itemRow.add(itemButtonsPanel, BorderLayout.NORTH);
-        JPanel itemText = new JPanel(new GridLayout(2, 1));
+        JPanel itemText = new JPanel(new GridLayout(3, 1));
         itemText.setOpaque(false);
         itemText.add(lblItemInfo);
+        itemText.add(lblItemDesc);
         itemText.add(lblStatus);
         itemRow.add(itemText, BorderLayout.CENTER);
         controls.add(itemRow, BorderLayout.CENTER);
@@ -442,9 +456,15 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             b.setEnabled(gameRunning ? selected && !itemUsed && alive : true);
         }
 
-        if (!gameRunning) lblItemInfo.setText("게임 전 아이템 선택: " + Items.name(myItem));
+        if (!gameRunning) lblItemInfo.setText("게임 전에 아이템 하나를 고르세요 (한 판에 한 번 사용)");
         else if (itemUsed) lblItemInfo.setText("이번 판의 아이템을 이미 사용했습니다.");
-        else lblItemInfo.setText("눌러서 사용: " + Items.description(myItem));
+        else lblItemInfo.setText("[" + Items.name(myItem) + "] 버튼을 눌러 사용");
+        showItemDescription(myItem);
+    }
+
+    // "심지 자르기: 상대의 남은 시간을 ..." 형태로 아이템 효과를 보여 준다
+    private void showItemDescription(String type) {
+        lblItemDesc.setText(Items.name(type) + ": " + Items.description(type));
     }
 
     private void setStatus(String text, Color color) {

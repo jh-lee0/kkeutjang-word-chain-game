@@ -71,7 +71,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
 
         setTitle("끝장 - " + roomTitle + " (" + username + ")");
         setSize(1120, 760);
-        setMinimumSize(new Dimension(1000, 700));
+        setMinimumSize(new Dimension(760, 600)); // 화면을 반으로 나눠 두 창을 나란히 띄울 수 있게
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {

@@ -18,7 +18,7 @@ public final class Music {
 
     private Music() {}
 
-    // 같은 곡이면 끊지 않고 그대로 둔다 (로그인 → 메인 → 로비처럼 화면이 바뀌어도 이어서 들리게)
+    // 같은 곡이면 끊지 않고 그대로 둔다 (로그인 → 메인 → 로비처럼 화면이 바뀌어도 이어서 들리게). null이면 멈춘다
     public static synchronized void play(byte[] newTrack) {
         if (newTrack == track) return;
         track = newTrack;

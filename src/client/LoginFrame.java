@@ -51,6 +51,10 @@ public class LoginFrame extends JFrame implements ServerConnection.MessageListen
         root.add(btnConnect, BorderLayout.SOUTH);
 
         btnConnect.addActionListener(e -> connect());
+        Music.play(MusicTracks.menu()); // 메뉴 곡은 로그인 창부터 방 대기실까지 이어서 나온다
+        Thread preload = new Thread(MusicTracks::game); // 게임 곡은 미리 만들어 두어 게임 시작 때 멈칫하지 않게
+        preload.setDaemon(true);
+        preload.start();
         txtUserName.addActionListener(e -> btnConnect.doClick()); // Enter도 버튼을 누른 것처럼 (눌림 모양 + 소리)
     }
 

@@ -21,6 +21,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.Timer;
 
 /**
  * 게임 방 화면. 가운데는 게임판(GameBoard), 아래는 단어 입력과 아이템, 오른쪽은 채팅.
@@ -117,8 +118,11 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
 
         Theme.RoundButton btnSound = Theme.button(soundText(), Theme.NEUTRAL);
         btnSound.setPreferredSize(new Dimension(96, 36));
+        // 게임 중 빠르게 끄고 켜는 버튼: 효과음과 배경음을 함께 바꾼다 (따로 조절은 메인 화면의 설정에서)
         btnSound.addActionListener(e -> {
-            Sound.setEnabled(!Sound.isEnabled());
+            boolean on = !soundOn();
+            Sound.setEnabled(on);
+            Music.setEnabled(on);
             btnSound.setText(soundText());
         });
         JButton btnLeave = Theme.button("나가기", Theme.DANGER);
@@ -133,8 +137,12 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         return bar;
     }
 
+    private static boolean soundOn() {
+        return Sound.isEnabled() || Music.isEnabled();
+    }
+
     private static String soundText() {
-        return Sound.isEnabled() ? "소리 켬" : "소리 끔";
+        return soundOn() ? "소리 켬" : "소리 끔";
     }
 
     // 게임판 아래: 이어진 단어, 단어 입력, 아이템
@@ -281,6 +289,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
                 board.setHint(body); // 내 차례가 끝날 때까지 게임판에 크게 보여 준다
             }
             case Protocol.ROOM_LEFT -> {
+                Music.play(MusicTracks.menu()); // 게임 도중에 나와도 메뉴 곡으로
                 dispose();
                 lobby.returnToLobby();
             }
@@ -362,6 +371,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             // 게임 시작 후 첫 턴: 이전 판 기록을 지운다
             gameRunning = true;
             itemUsed = false;
+            Music.play(MusicTracks.game());
             wordChain.clear();
             lblChain.setText(" ");
         }
@@ -417,6 +427,13 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         board.setHeader("게임 종료", false,
                 winner.equals(username) ? "축하합니다! 최후의 1인입니다" : "최후의 승자: " + winner, Theme.ACCENT);
         Sound.win();
+        // 승리 소리가 묻히지 않게 배경음을 잠깐 멈췄다가 메뉴 곡으로 돌아간다
+        Music.play(null);
+        Timer back = new Timer(3000, e -> {
+            if (!gameRunning) Music.play(MusicTracks.menu());
+        });
+        back.setRepeats(false);
+        back.start();
         refreshBoard();
         updateControls();
     }

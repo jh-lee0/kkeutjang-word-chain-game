@@ -63,6 +63,7 @@ public class Room {
         users.add(user);
         user.setRoom(this);
         user.setHp(startHp);
+        user.setReady(false);
         user.writeOne(Protocol.make(Protocol.ITEM_SET, user.getItem())); // 새 방에서도 고른 아이템 유지
         notice("[입장] " + user.getUsername() + "님이 들어왔습니다. ("
                 + users.size() + "/" + maxPlayers + ")");
@@ -76,6 +77,8 @@ public class Room {
 
         users.remove(leftIndex);
         user.setRoom(null);
+        user.setReady(false);
+        if (!users.isEmpty()) users.get(0).setReady(false); // 방장이 나가 다음 사람이 방장이 되면 준비 표시를 지운다
         notice("[퇴장] " + user.getUsername() + "님이 나갔습니다.");
         broadcastPlayers();
 
@@ -118,19 +121,41 @@ public class Room {
         return Protocol.make(Protocol.CHAT, text);
     }
 
-    // 방 참가자 명단을 방 사람들에게 보낸다 (PLAYERS|이름1,이름2,...|캐릭터1,캐릭터2,...  맨 앞이 방장)
+    // 방 참가자 명단을 방 사람들에게 보낸다 (PLAYERS|이름1,이름2,...|캐릭터1,캐릭터2,...|준비1,준비2,...  맨 앞이 방장)
     private void broadcastPlayers() {
         StringBuilder names = new StringBuilder();
         StringBuilder chars = new StringBuilder();
+        StringBuilder ready = new StringBuilder();
         for (UserService u : users) {
             if (names.length() > 0) {
                 names.append(',');
                 chars.append(',');
+                ready.append(',');
             }
             names.append(u.getUsername());
             chars.append(u.getCharacter());
+            ready.append(u.isReady() ? 1 : 0);
         }
-        broadcast(Protocol.make(Protocol.PLAYERS, names, chars));
+        broadcast(Protocol.make(Protocol.PLAYERS, names, chars, ready));
+    }
+
+    // 방장이 아닌 참가자가 [준비]를 누를 때마다 준비 / 준비 취소가 바뀐다
+    public synchronized void toggleReady(UserService user) {
+        if (isGameStarted || users.isEmpty()) return;
+        if (users.get(0) == user) {
+            user.writeOne(chat("[알림] 방장은 준비 없이 [게임 시작]을 누르면 됩니다."));
+            return;
+        }
+        user.setReady(!user.isReady());
+        broadcastPlayers();
+    }
+
+    // 방장을 뺀 모든 참가자가 준비했는지
+    private boolean allReady() {
+        for (int i = 1; i < users.size(); i++) {
+            if (!users.get(i).isReady()) return false;
+        }
+        return true;
     }
 
     // 방 안의 누군가가 캐릭터를 바꿨을 때 명단을 다시 보낸다
@@ -150,13 +175,20 @@ public class Room {
             requester.writeOne(chat("[알림] 2명 이상 모여야 시작할 수 있습니다."));
             return;
         }
+        if (!allReady()) {
+            requester.writeOne(chat("[알림] 모든 참가자가 [준비]를 눌러야 시작할 수 있습니다."));
+            return;
+        }
 
         isGameStarted = true;
         currentWord = "";
         usedWords.clear();
         currentTurnIndex = 0;
         startedPlayers.clear();
-        for (UserService user : users) startedPlayers.add(user.getUsername());
+        for (UserService user : users) {
+            startedPlayers.add(user.getUsername());
+            user.setReady(false); // 다음 판은 다시 준비해야 한다 (게임이 끝나면 명단과 함께 알린다)
+        }
 
         // 모든 플레이어 체력과 아이템을 초기화하고 공지
         for (UserService user : users) {
@@ -316,6 +348,10 @@ public class Room {
             user.writeOne(Protocol.make(Protocol.ITEM_FAIL, "게임 중에는 아이템을 바꿀 수 없습니다."));
             return;
         }
+        if (user.isReady()) {
+            user.writeOne(Protocol.make(Protocol.ITEM_FAIL, "[준비 취소]를 누른 뒤 아이템을 바꿀 수 있습니다."));
+            return;
+        }
         if (!type.equals(Protocol.ITEM_HEAL) && !type.equals(Protocol.ITEM_HINT) && !type.equals(Protocol.ITEM_HALVE)) {
             return;
         }
@@ -395,6 +431,7 @@ public class Room {
             broadcast(Protocol.make(Protocol.GAME_OVER, winner.getUsername()));
             notice("=== 게임 종료! 최후의 승자: " + winner.getUsername() + "님 ===");
         }
+        broadcastPlayers(); // 준비 표시가 모두 풀린 명단
         onStatusChanged.run();
         return true;
     }

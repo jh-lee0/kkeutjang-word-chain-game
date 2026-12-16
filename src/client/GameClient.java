@@ -11,8 +11,10 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -41,6 +43,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     private final List<String> players = new ArrayList<>();      // 방 참가자 (0번이 방장)
     private final Map<String, Integer> hpMap = new HashMap<>();   // 이름 → 체력
     private final Map<String, Integer> characterMap = new HashMap<>(); // 이름 → 고른 캐릭터 번호
+    private final Set<String> readySet = new HashSet<>();           // [준비]를 누른 참가자
     private final List<String> wordChain = new ArrayList<>();     // 이번 판에 이어진 단어
     private String currentTurn = "";
     private boolean gameRunning = false;
@@ -52,7 +55,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     private final JLabel lblChain = Theme.label(" ", Theme.BODY_BOLD, Theme.TEXT);
     private final JTextField txtWord = Theme.textField();
     private final JButton btnSubmit = Theme.button("제출", Theme.PRIMARY);
-    private final JButton btnStart = Theme.button("게임 시작", Theme.SUCCESS);
+    private final Theme.RoundButton btnStart = Theme.button("게임 시작", Theme.SUCCESS); // 참가자에게는 [준비] 버튼
     private final Theme.RoundButton[] itemButtons = new Theme.RoundButton[ITEM_TYPES.length];
     private final JLabel lblItemInfo = Theme.label(" ", Theme.BODY, Theme.TEXT_MUTED);
     private final JLabel lblItemDesc = Theme.label(" ", Theme.BODY, Theme.ACCENT);   // 아이템 효과 설명
@@ -213,7 +216,8 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
 
         btnSubmit.addActionListener(e -> submitWord());
         txtWord.addActionListener(e -> btnSubmit.doClick()); // Enter도 제출 버튼을 누른 것처럼
-        btnStart.addActionListener(e -> connection.send(Protocol.START));
+        // 방장에게는 [게임 시작], 다른 참가자에게는 [준비] / [준비 취소]
+        btnStart.addActionListener(e -> connection.send(isOwner() ? Protocol.START : Protocol.READY));
         return controls;
     }
 
@@ -319,16 +323,19 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         }
     }
 
-    // PLAYERS|이름1,이름2,...|캐릭터1,캐릭터2,...  (두 목록은 같은 순서)
+    // PLAYERS|이름1,이름2,...|캐릭터1,캐릭터2,...|준비1,준비2,...  (세 목록은 같은 순서, 준비는 1/0)
     private void onPlayers(String body) {
         String[] f = body.split("\\|");
         String[] names = f[0].split(",");
         String[] chars = f.length > 1 ? f[1].split(",") : new String[0];
+        String[] ready = f.length > 2 ? f[2].split(",") : new String[0];
         players.clear();
         characterMap.clear();
+        readySet.clear();
         for (int i = 0; i < names.length; i++) {
             if (names[i].isEmpty()) continue;
             players.add(names[i]);
+            if (i < ready.length && ready[i].equals("1")) readySet.add(names[i]);
             try {
                 characterMap.put(names[i], Integer.parseInt(chars[i]));
             } catch (ArrayIndexOutOfBoundsException | NumberFormatException e) {
@@ -457,17 +464,40 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
 
     // ===== 화면 갱신 =====
 
+    private boolean isOwner() {
+        return !players.isEmpty() && players.get(0).equals(username);
+    }
+
+    // 방장을 뺀 참가자가 모두 준비했는지
+    private boolean allReady() {
+        return readySet.containsAll(players.subList(Math.min(1, players.size()), players.size()));
+    }
+
     private void showWaitingHeader() {
-        boolean isOwner = !players.isEmpty() && players.get(0).equals(username);
         String sub;
-        if (players.size() < 2) sub = "다른 참가자를 기다리는 중입니다";
-        else if (isOwner) sub = "모두 모이면 [게임 시작]을 누르세요";
-        else sub = "방장이 게임을 시작하기를 기다리는 중입니다";
-        board.setHeader("대기 중", false, sub, Theme.TEXT_MUTED);
+        Color color = Theme.TEXT_MUTED;
+        if (players.size() < 2) {
+            sub = "다른 참가자를 기다리는 중입니다";
+        } else if (isOwner()) {
+            if (allReady()) {
+                sub = "모두 준비됐습니다! [게임 시작]을 누르세요";
+                color = Theme.SUCCESS;
+            } else {
+                sub = "참가자 준비를 기다리는 중입니다 (" + readySet.size() + "/" + (players.size() - 1) + "명 준비)";
+            }
+        } else if (readySet.contains(username)) {
+            sub = "준비 완료! 방장이 시작하기를 기다리는 중입니다";
+            color = Theme.SUCCESS;
+        } else {
+            sub = "아이템을 고르고 [준비]를 누르세요";
+            color = Theme.ACCENT;
+        }
+        board.setHeader("대기 중", false, sub, color);
     }
 
     private void refreshBoard() {
         board.setPlayers(players, characterMap, hpMap, username);
+        board.setReady(readySet);
         board.setState(currentTurn, gameRunning);
     }
 
@@ -477,9 +507,16 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         txtWord.setEnabled(myTurn);
         btnSubmit.setEnabled(myTurn);
 
-        boolean isOwner = !players.isEmpty() && players.get(0).equals(username);
-        btnStart.setVisible(isOwner);
-        btnStart.setEnabled(isOwner && !gameRunning && players.size() >= 2);
+        boolean amReady = readySet.contains(username);
+        if (isOwner()) {
+            btnStart.setText("게임 시작");
+            btnStart.setColor(Theme.SUCCESS);
+            btnStart.setEnabled(!gameRunning && players.size() >= 2 && allReady());
+        } else {
+            btnStart.setText(amReady ? "준비 취소" : "준비");
+            btnStart.setColor(amReady ? Theme.NEUTRAL : Theme.SUCCESS);
+            btnStart.setEnabled(!gameRunning);
+        }
 
         boolean alive = hpMap.getOrDefault(username, startHp) > 0;
         for (int i = 0; i < ITEM_TYPES.length; i++) {
@@ -487,10 +524,11 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             Theme.RoundButton b = itemButtons[i];
             b.setColor(selected ? Theme.PRIMARY : Theme.NEUTRAL);
             b.setOutline(selected && !(gameRunning && itemUsed) ? Theme.ACCENT : null);
-            b.setEnabled(gameRunning ? selected && !itemUsed && alive : true);
+            b.setEnabled(gameRunning ? selected && !itemUsed && alive : !amReady); // 준비한 뒤에는 아이템을 바꿀 수 없다
         }
 
-        if (!gameRunning) lblItemInfo.setText("게임 전에 아이템 하나를 고르세요 (한 판에 한 번 사용)");
+        if (!gameRunning && amReady) lblItemInfo.setText("준비 완료. 아이템을 바꾸려면 [준비 취소]를 누르세요");
+        else if (!gameRunning) lblItemInfo.setText("게임 전에 아이템 하나를 고르세요 (한 판에 한 번 사용)");
         else if (itemUsed) lblItemInfo.setText("이번 판의 아이템을 이미 사용했습니다.");
         else lblItemInfo.setText("[" + Items.name(myItem) + "] 버튼을 눌러 사용");
         showItemDescription(myItem);

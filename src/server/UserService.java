@@ -19,6 +19,7 @@ public class UserService extends Thread {
     private int hp = 3; // 기본 체력 3
     private volatile Room room;  // 지금 들어가 있는 방 (로비에 있으면 null)
     private volatile int character = 0;        // 고른 캐릭터 번호 (0 ~ 3)
+    private boolean ready = false;             // 방에서 [준비]를 눌렀는지 (방장은 쓰지 않음)
     private String item = Protocol.ITEM_HEAL; // 게임 전에 고른 아이템
     private boolean itemUsed = false;          // 이번 판에 아이템을 썼는지
     private final Object writeLock = new Object(); // 여러 스레드가 동시에 보내도 메시지가 섞이지 않게 하는 락
@@ -57,6 +58,14 @@ public class UserService extends Thread {
 
     public int getCharacter() {
         return character;
+    }
+
+    public boolean isReady() {
+        return ready;
+    }
+
+    public void setReady(boolean ready) {
+        this.ready = ready;
     }
 
     // 체력 관련 메서드
@@ -137,7 +146,7 @@ public class UserService extends Thread {
             case Protocol.CREATE_ROOM -> handleCreateRoom(body);
             case Protocol.JOIN_ROOM -> handleJoinRoom(body);
             case Protocol.LEAVE_ROOM -> server.leaveRoom(this);
-            case Protocol.CHAT, Protocol.WORD, Protocol.START,
+            case Protocol.CHAT, Protocol.WORD, Protocol.START, Protocol.READY,
                  Protocol.ITEM_SELECT, Protocol.ITEM_USE -> handleRoomCommand(cmd, body);
             default -> System.out.println("알 수 없는 명령: " + cmd);
         }
@@ -225,6 +234,7 @@ public class UserService extends Thread {
             case Protocol.CHAT -> myRoom.broadcast(Protocol.make(Protocol.CHAT, username + ": " + limit(body, MAX_CHAT_LENGTH)));
             case Protocol.WORD -> myRoom.processWord(this, limit(body, MAX_WORD_LENGTH));
             case Protocol.START -> myRoom.startGame(this);
+            case Protocol.READY -> myRoom.toggleReady(this);
             case Protocol.ITEM_SELECT -> myRoom.selectItem(this, body.trim());
             case Protocol.ITEM_USE -> myRoom.useItem(this);
         }

@@ -12,9 +12,11 @@ import java.awt.Graphics2D;
 import java.awt.Shape;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javax.swing.JComponent;
 import javax.swing.Timer;
@@ -44,6 +46,7 @@ public class GameBoard extends JComponent {
     // 게임 상태
     private List<String> players = new ArrayList<>();
     private Map<String, Integer> characters = new HashMap<>(); // 이름 → 캐릭터 번호 (각자 메인 화면에서 고름)
+    private Set<String> ready = new HashSet<>();               // 대기 중 [준비]를 누른 참가자
     private Map<String, Integer> hp = new HashMap<>();
     private String me = "";
     private final int maxHp;
@@ -101,6 +104,10 @@ public class GameBoard extends JComponent {
         this.characters = new HashMap<>(characters);
         this.hp = new HashMap<>(hp);
         this.me = me;
+    }
+
+    public void setReady(Set<String> ready) {
+        this.ready = new HashSet<>(ready);
     }
 
     // 차례가 바뀌면 앞사람 자리에서 새 사람 자리로 폭탄을 던진다
@@ -347,6 +354,10 @@ public class GameBoard extends JComponent {
         if (i == 0) {
             Theme.pixelBox(g, (int) (cx - plateW / 2.0) - 10, plateY - 20, 48, 22, Theme.ACCENT, false);
             drawCentered(g, "방장", Theme.SMALL, Theme.BORDER, cx - plateW / 2.0 + 14, plateY - 4);
+        } else if (!running && ready.contains(name)) {
+            // 대기 중에 준비한 참가자는 이름표 오른쪽 위에 초록 "준비" 표
+            Theme.pixelBox(g, (int) (cx + plateW / 2.0) - 38, plateY - 20, 48, 22, Theme.SUCCESS, false);
+            drawCentered(g, "준비", Theme.SMALL, Theme.BORDER, cx + plateW / 2.0 - 14, plateY - 4);
         }
         int hs = 3, hw = 9 * hs, gap = 4;
         double total = maxHp * hw + (maxHp - 1) * gap;

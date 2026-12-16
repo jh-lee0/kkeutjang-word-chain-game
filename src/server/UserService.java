@@ -127,6 +127,7 @@ public class UserService extends Thread {
         switch (cmd) {
             case Protocol.JOIN -> handleJoin(body);
             case Protocol.ROOM_LIST -> writeOne(server.buildRoomList());
+            case Protocol.RANKING -> writeOne(server.buildRanking(username));
             case Protocol.CREATE_ROOM -> handleCreateRoom(body);
             case Protocol.JOIN_ROOM -> handleJoinRoom(body);
             case Protocol.LEAVE_ROOM -> server.leaveRoom(this);

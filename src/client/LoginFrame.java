@@ -18,7 +18,7 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
 /**
- * 첫 화면. 닉네임과 서버 주소를 입력받아 접속하고 로비로 넘어간다.
+ * 첫 화면. 닉네임과 서버 주소를 입력받아 접속하고 메인 화면으로 넘어간다.
  */
 public class LoginFrame extends JFrame {
     private final JTextField txtUserName = Theme.textField();
@@ -107,10 +107,10 @@ public class LoginFrame extends JFrame {
 
         try {
             ServerConnection connection = new ServerConnection(txtIpAddress.getText().trim(), port);
-            LobbyFrame lobby = new LobbyFrame(connection);
-            connection.setListener(lobby);   // 수신 시작 전에 메시지를 받을 화면을 먼저 정한다
+            MainFrame main = new MainFrame(connection);
+            connection.setListener(main);   // 수신 시작 전에 메시지를 받을 화면을 먼저 정한다
             connection.start(username);
-            lobby.setVisible(true);
+            main.setVisible(true);
             Sound.login();
             dispose();
         } catch (IOException e) {

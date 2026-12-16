@@ -28,17 +28,19 @@ import javax.swing.table.DefaultTableModel;
 
 /**
  * 로비(대기실). 방 목록을 보여 주고, 방을 만들거나 골라 들어간다.
+ * 메인 화면의 [게임 시작]으로 들어오고, [메인으로]나 창 닫기로 메인 화면에 돌아간다.
  * 방에 들어가면 이 창은 숨기고 게임 화면(GameClient)을 띄우며, 방에서 나오면 다시 보인다.
  */
 public class LobbyFrame extends JFrame implements ServerConnection.MessageListener {
     private static final String[] COLUMNS = {"번호", "방 제목", "난이도", "체력", "인원", "상태"};
 
     private final ServerConnection connection;
-    private String username = "";
+    private final MainFrame main;
+    private final String username;
     private final java.util.Set<String> knownRooms = new java.util.HashSet<>(); // 새 방 알림음을 위해 본 방 번호 기억
     private boolean roomListLoaded = false;
 
-    private final JLabel lblWelcome = Theme.label("접속 중...", Theme.BODY, Theme.TEXT_MUTED);
+    private final JLabel lblWelcome = Theme.label(" ", Theme.BODY, Theme.TEXT_MUTED);
     private final DefaultTableModel tableModel = new DefaultTableModel(COLUMNS, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
@@ -61,17 +63,20 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
         }
     };
 
-    public LobbyFrame(ServerConnection connection) {
+    public LobbyFrame(ServerConnection connection, MainFrame main, String username) {
         this.connection = connection;
+        this.main = main;
+        this.username = username;
 
-        setTitle("끝장 - 로비");
+        setTitle("끝장 - 로비 (" + username + ")");
+        lblWelcome.setText(username + "님, 환영합니다");
         setSize(820, 580);
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                exitApp();
+                backToMain(); // 로비 창을 닫으면 프로그램을 끄지 않고 메인 화면으로
             }
         });
 
@@ -135,22 +140,28 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
     }
 
     private JPanel buildButtons() {
+        JButton btnMain = Theme.button("메인으로", Theme.NEUTRAL);
         JButton btnRefresh = Theme.button("새로고침", Theme.NEUTRAL);
         JButton btnCreate = Theme.button("방 만들기", Theme.PRIMARY);
         JButton btnJoin = Theme.button("입장", Theme.SUCCESS);
-        for (JButton b : new JButton[]{btnRefresh, btnCreate, btnJoin}) {
+        for (JButton b : new JButton[]{btnMain, btnRefresh, btnCreate, btnJoin}) {
             b.setPreferredSize(new Dimension(120, 42));
         }
 
+        btnMain.addActionListener(e -> backToMain());
         btnRefresh.addActionListener(e -> connection.send(Protocol.ROOM_LIST));
         btnCreate.addActionListener(e -> openCreateRoomDialog());
         btnJoin.addActionListener(e -> joinSelectedRoom());
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        right.setOpaque(false);
+        right.add(btnRefresh);
+        right.add(btnCreate);
+        right.add(btnJoin);
+        JPanel buttons = new JPanel(new BorderLayout());
         buttons.setOpaque(false);
-        buttons.add(btnRefresh);
-        buttons.add(btnCreate);
-        buttons.add(btnJoin);
+        buttons.add(btnMain, BorderLayout.WEST);
+        buttons.add(right, BorderLayout.EAST);
         return buttons;
     }
 
@@ -208,26 +219,30 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
         setVisible(false);
     }
 
-    // 게임 화면에서 방을 나왔을 때 호출된다
-    public void returnToLobby() {
-        connection.setListener(this);
+    // 메인 화면에서 [게임 시작]으로 들어올 때. 최신 방 목록을 요청한다
+    public void enter() {
         setVisible(true);
         connection.send(Protocol.ROOM_LIST);
     }
 
+    // 게임 화면에서 방을 나왔을 때 호출된다
+    public void returnToLobby() {
+        connection.setListener(this);
+        enter();
+    }
+
+    private void backToMain() {
+        setVisible(false);
+        main.returnToMain();
+    }
+
     public void exitApp() {
-        connection.close();
-        System.exit(0);
+        main.exitApp();
     }
 
     @Override
     public void onMessage(String cmd, String body) {
         switch (cmd) {
-            case Protocol.WELCOME -> {
-                username = body; // 서버가 확정한 닉네임 (겹치면 번호가 붙어 올 수 있음)
-                lblWelcome.setText(username + "님, 환영합니다");
-                setTitle("끝장 - 로비 (" + username + ")");
-            }
             case Protocol.ROOM_LIST -> updateRoomList(body);
             case Protocol.ROOM_JOINED -> openGameRoom(body);
             case Protocol.ROOM_FAIL -> Theme.message(this, "알림", body, true);

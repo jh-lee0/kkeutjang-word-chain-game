@@ -3,7 +3,9 @@ package server;
 import common.Protocol;
 import common.WordRule;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Vector;
 
 /**
@@ -21,6 +23,7 @@ public class Room {
     private final int maxPlayers;      // 최대 인원 (2~4)
 
     private final WordDictionary dictionary;  // 모든 방이 서버의 사전 하나를 같이 쓴다
+    private final RankingStore ranking;       // 게임이 끝나면 승패를 기록
     private final Runnable onStatusChanged;   // 인원/게임 상태가 바뀌면 서버에 알려 로비 방 목록을 갱신
     private final Vector<UserService> users = new Vector<>(); // 이 방에 들어온 사람들 (0번이 방장)
 
@@ -28,6 +31,7 @@ public class Room {
     private String currentWord = "";
     private final HashSet<String> usedWords = new HashSet<>();
     private int currentTurnIndex = 0;
+    private final List<String> startedPlayers = new ArrayList<>(); // 이번 판을 시작한 사람 (중간에 나가도 패로 기록)
     private volatile boolean isGameStarted = false;
 
     // 제한시간 타이머
@@ -36,13 +40,14 @@ public class Room {
     private int remainingTime;   // 지금 턴의 남은 초 (심지 자르기 아이템이 절반으로 줄인다)
 
     public Room(int id, String title, int turnTimeLimit, int startHp, int maxPlayers,
-                WordDictionary dictionary, Runnable onStatusChanged) {
+                WordDictionary dictionary, RankingStore ranking, Runnable onStatusChanged) {
         this.id = id;
         this.title = title;
         this.turnTimeLimit = turnTimeLimit;
         this.startHp = startHp;
         this.maxPlayers = maxPlayers;
         this.dictionary = dictionary;
+        this.ranking = ranking;
         this.onStatusChanged = onStatusChanged;
     }
 
@@ -140,6 +145,8 @@ public class Room {
         currentWord = "";
         usedWords.clear();
         currentTurnIndex = 0;
+        startedPlayers.clear();
+        for (UserService user : users) startedPlayers.add(user.getUsername());
 
         // 모든 플레이어 체력과 아이템을 초기화하고 공지
         for (UserService user : users) {
@@ -374,6 +381,7 @@ public class Room {
         isGameStarted = false;
         stopTimer();
         if (winner != null) {
+            ranking.recordGame(winner.getUsername(), startedPlayers);
             broadcast(Protocol.make(Protocol.GAME_OVER, winner.getUsername()));
             notice("=== 게임 종료! 최후의 승자: " + winner.getUsername() + "님 ===");
         }

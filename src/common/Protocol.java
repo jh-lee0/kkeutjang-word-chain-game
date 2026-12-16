@@ -15,6 +15,8 @@ public class Protocol {
     public static final String LEAVE_ROOM = "LEAVE_ROOM";   // 방 나가기
     public static final String ITEM_SELECT = "ITEM_SELECT"; // 게임 전 아이템 고르기 (ITEM_SELECT|종류)
     public static final String ITEM_USE = "ITEM_USE";       // 게임 중 아이템 사용 (한 판에 한 번)
+    public static final String RANKING = "RANKING";         // 랭킹 요청 (서버 -> 클라이언트 응답에도 같은 이름 사용)
+    // RANKING|내순위|내승|내패|이름,승,패;이름,승,패;...  (승 많은 순 상위 10명, 기록이 없으면 내순위 0)
 
     // 메시지 종류 (서버 -> 클라이언트)
     public static final String WELCOME = "WELCOME"; // 접속 승인 (WELCOME|서버가 확정한 닉네임)

@@ -270,6 +270,42 @@ public final class Theme {
         return sp;
     }
 
+    // 0~100 크기 조절 막대. 홈은 어두운 칸, 채워진 부분은 주황, 손잡이는 노란 도트 상자
+    public static javax.swing.JSlider slider(int value) {
+        javax.swing.JSlider s = new javax.swing.JSlider(0, 100, value);
+        s.setOpaque(false);
+        s.setFocusable(false);
+        s.setUI(new javax.swing.plaf.basic.BasicSliderUI(s) {
+            @Override
+            protected Dimension getThumbSize() {
+                return new Dimension(14, 22);
+            }
+
+            @Override
+            public void paintTrack(Graphics g) {
+                int y = trackRect.y + trackRect.height / 2 - 4;
+                int filled = thumbRect.x + thumbRect.width / 2 - trackRect.x;
+                g.setColor(BORDER);
+                g.fillRect(trackRect.x - 3, y - 3, trackRect.width + 6, 14);
+                g.setColor(SURFACE_LIGHT);
+                g.fillRect(trackRect.x, y, trackRect.width, 8);
+                g.setColor(slider.isEnabled() ? PRIMARY : DISABLED_BUTTON);
+                g.fillRect(trackRect.x, y, filled, 8);
+            }
+
+            @Override
+            public void paintThumb(Graphics g) {
+                pixelBox((Graphics2D) g, thumbRect.x, thumbRect.y, thumbRect.width, thumbRect.height,
+                        slider.isEnabled() ? ACCENT : DISABLED_BUTTON, false);
+            }
+
+            @Override
+            public void paintFocus(Graphics g) {
+            }
+        });
+        return s;
+    }
+
     private static void styleScrollBar(JScrollBar bar) {
         bar.setPreferredSize(new Dimension(10, 10));
         bar.setUI(new BasicScrollBarUI() {

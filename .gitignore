@@ -26,3 +26,6 @@ replay_pid*
 # IntelliJ IDEA
 .idea/
 out/
+
+# 서버가 실행 중에 만드는 랭킹 기록
+ranking.txt

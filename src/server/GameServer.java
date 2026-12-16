@@ -3,8 +3,13 @@ package server;
 import common.Protocol;
 
 import java.io.IOException;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
+import java.util.Collections;
 import java.util.Vector;
 
 /**
@@ -17,6 +22,7 @@ public class GameServer {
     private final Vector<UserService> users = new Vector<>(); // 접속한 모든 사용자 (로비 포함)
     private final Vector<Room> rooms = new Vector<>();        // 만들어진 방 목록
     private final WordDictionary dictionary = new WordDictionary(); // 모든 방이 같이 쓰는 사전
+    private final RankingStore ranking = new RankingStore("ranking.txt"); // 닉네임별 승패 기록 (서버 폴더에 저장)
     private int nextRoomId = 1;                                // 다음에 만들 방 번호
 
     // 단어 사전 파일 경로는 실행할 때 인자로 바꿀 수 있다
@@ -29,8 +35,11 @@ public class GameServer {
             return;
         }
 
+        ranking.load();
+
         try (ServerSocket serverSocket = new ServerSocket(Protocol.PORT)) {
             System.out.println("서버 시작. 포트: " + Protocol.PORT);
+            printAddresses();
 
             while (true) {
                 Socket socket = serverSocket.accept();
@@ -41,6 +50,24 @@ public class GameServer {
             }
         } catch (IOException e) {
             System.out.println("서버 오류: " + e.getMessage());
+        }
+    }
+
+    // 다른 컴퓨터에서 로그인 화면의 서버 IP 칸에 넣을 주소를 알려 준다 (같은 와이파이 안에서만 접속 가능)
+    private void printAddresses() {
+        System.out.println("이 컴퓨터에서 접속: 127.0.0.1");
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                // 가상 머신용 가짜 네트워크는 다른 컴퓨터가 쓸 수 없으므로 뺀다
+                if (!ni.isUp() || ni.isLoopback() || ni.isVirtual() || ni.getDisplayName().contains("Virtual")) continue;
+                for (InetAddress addr : Collections.list(ni.getInetAddresses())) {
+                    if (addr instanceof Inet4Address && addr.isSiteLocalAddress()) {
+                        System.out.println("다른 컴퓨터에서 접속: " + addr.getHostAddress() + "  (" + ni.getDisplayName() + ")");
+                    }
+                }
+            }
+        } catch (SocketException e) {
+            System.out.println("네트워크 주소를 확인하지 못했습니다: " + e.getMessage());
         }
     }
 
@@ -71,7 +98,8 @@ public class GameServer {
 
     // 방을 만들고 만든 사람을 바로 입장시킨다 (만든 사람이 방장)
     public synchronized void createRoom(UserService owner, String title, int turnTimeLimit, int startHp, int maxPlayers) {
-        Room room = new Room(nextRoomId++, title, turnTimeLimit, startHp, maxPlayers, dictionary, this::broadcastRoomList);
+        Room room = new Room(nextRoomId++, title, turnTimeLimit, startHp, maxPlayers, dictionary, ranking,
+                this::broadcastRoomList);
         rooms.add(room);
         enterRoom(owner, room);
     }
@@ -148,6 +176,11 @@ public class GameServer {
             if (r.getId() == roomId) return r;
         }
         return null;
+    }
+
+    // RANKING|내순위|내승|내패|이름,승,패;...
+    public String buildRanking(String me) {
+        return Protocol.make(Protocol.RANKING, ranking.buildRanking(me));
     }
 
     public int getUserCount() {

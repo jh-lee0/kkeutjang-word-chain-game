@@ -8,6 +8,7 @@ import java.util.concurrent.TimeUnit;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
+import javax.sound.sampled.FloatControl;
 import javax.sound.sampled.LineEvent;
 
 /**
@@ -44,7 +45,9 @@ public final class Sound {
     private static final byte[] THROW = whoosh();
     private static final byte[] GAME_START = readyGo();
 
-    private static volatile boolean enabled = true;
+    // 켜짐 여부와 크기(0~100)는 설정 파일에서 읽어 오고, 바꾸면 저장한다
+    private static volatile boolean enabled = Settings.getBoolean(Settings.SFX_ON, true);
+    private static volatile int volume = Settings.getInt(Settings.SFX_VOLUME, 80);
 
     private Sound() {}
 
@@ -70,7 +73,24 @@ public final class Sound {
     public static void gameStart() { play(GAME_START); }
 
     public static boolean isEnabled() { return enabled; }
-    public static void setEnabled(boolean on) { enabled = on; }
+    public static void setEnabled(boolean on) {
+        enabled = on;
+        Settings.set(Settings.SFX_ON, on);
+    }
+
+    public static int getVolume() { return volume; }
+    public static void setVolume(int percent) {
+        volume = Math.max(0, Math.min(100, percent));
+        Settings.set(Settings.SFX_VOLUME, volume);
+    }
+
+    // 0~100 크기를 소리 장치의 데시벨 값으로 바꿔 적용한다 (사람 귀는 로그 단위로 크기를 느낀다)
+    static void applyVolume(Clip clip, int percent) {
+        if (!clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) return;
+        FloatControl gain = (FloatControl) clip.getControl(FloatControl.Type.MASTER_GAIN);
+        float db = percent <= 0 ? gain.getMinimum() : (float) (20 * Math.log10(percent / 100.0));
+        gain.setValue(Math.max(gain.getMinimum(), Math.min(gain.getMaximum(), db)));
+    }
 
     private static void play(byte[] data) { play(data, 0); }
 
@@ -82,6 +102,7 @@ public final class Sound {
             try {
                 clip = AudioSystem.getClip();
                 clip.open(FORMAT, data, 0, data.length);
+                applyVolume(clip, volume);
                 Clip opened = clip;
                 clip.addLineListener(e -> {
                     if (e.getType() == LineEvent.Type.STOP) opened.close();

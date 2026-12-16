@@ -42,7 +42,7 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         this.username = username;
 
         setTitle("끝장 (" + username + ")");
-        setSize(900, 600);
+        setSize(860, 500);
         setLocationRelativeTo(null);
         setResizable(false);
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
@@ -53,8 +53,8 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
             }
         });
 
-        JPanel root = new Theme.BackgroundPanel(new BorderLayout(36, 0), true);
-        root.setBorder(BorderFactory.createEmptyBorder(30, 40, 120, 40)); // 아래는 무대 바닥 그림이 보이게 비워 둔다
+        JPanel root = new Theme.BackgroundPanel(new BorderLayout(28, 0), true);
+        root.setBorder(BorderFactory.createEmptyBorder(26, 32, 104, 36)); // 아래는 무대 바닥 그림이 보이게 비워 둔다
         setContentPane(root);
 
         root.add(buildTitle(), BorderLayout.WEST);
@@ -66,12 +66,12 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
     private JPanel buildTitle() {
         JPanel panel = new JPanel(new GridBagLayout());
         panel.setOpaque(false);
-        panel.setPreferredSize(new Dimension(300, 0));
+        panel.setPreferredSize(new Dimension(280, 0));
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
         c.gridy = GridBagConstraints.RELATIVE;
 
-        panel.add(new BombLogo(150), c);
+        panel.add(new BombLogo(130), c);
         JLabel title = Theme.label("끝장", Theme.LOGO.deriveFont(80f), Theme.PRIMARY);
         title.setHorizontalAlignment(SwingConstants.CENTER);
         panel.add(title, c);
@@ -82,24 +82,18 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         return panel;
     }
 
-    // 오른쪽: 내 정보 카드, 게임 시작, 나머지 메뉴
+    // 오른쪽: 내 정보 카드, 게임 시작, 나머지 메뉴.
+    // 칸 높이를 정해 두는 BorderLayout을 쓴다 (GridBagLayout은 폭이 모자라면 버튼을 최소 크기로 줄여 버린다)
     private JPanel buildRight() {
-        JPanel right = new JPanel(new GridBagLayout());
+        JPanel right = new JPanel(new BorderLayout(0, 14));
         right.setOpaque(false);
-        GridBagConstraints c = new GridBagConstraints();
-        c.gridx = 0;
-        c.gridy = GridBagConstraints.RELATIVE;
-        c.fill = GridBagConstraints.HORIZONTAL;
-        c.weightx = 1;
-        c.insets = new Insets(0, 0, 16, 0);
-        right.add(buildProfile(), c);
+        right.add(buildProfile(), BorderLayout.NORTH);
 
         Theme.RoundButton start = menuButton("게임 시작", Theme.PRIMARY, this::openLobby);
         start.setFont(Theme.TITLE.deriveFont(30f));
         start.setIcon(Images.icon("bomb", 3));
         start.setIconTextGap(18);
-        start.setPreferredSize(new Dimension(0, 92));
-        right.add(start, c);
+        right.add(start, BorderLayout.CENTER);
 
         JPanel menu = new JPanel(new GridLayout(1, 4, 10, 0));
         menu.setOpaque(false);
@@ -108,17 +102,24 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         menu.add(menuButton("게임 방법", Theme.NEUTRAL, () -> new HelpDialog(this).setVisible(true)));
         menu.add(menuButton("설정", Theme.NEUTRAL, () -> new SettingsDialog(this).setVisible(true)));
         menu.add(menuButton("종료", Theme.DANGER, this::exitApp));
-        c.insets = new Insets(0, 0, 0, 0);
-        right.add(menu, c);
+        right.add(menu, BorderLayout.SOUTH);
         return right;
     }
 
-    // 내 캐릭터, 닉네임, 전적, [캐릭터 바꾸기]
+    // 왼쪽에 내 캐릭터와 [캐릭터 변경], 오른쪽에 닉네임과 전적
     private JPanel buildProfile() {
         JPanel card = Theme.card();
-        card.setLayout(new BorderLayout(18, 0));
-        card.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 18));
-        card.add(characterView, BorderLayout.WEST);
+        card.setLayout(new BorderLayout(20, 0));
+        card.setBorder(BorderFactory.createEmptyBorder(12, 16, 14, 16));
+
+        Theme.RoundButton change = Theme.button("캐릭터 변경", Theme.NEUTRAL);
+        change.setPreferredSize(new Dimension(0, 36));
+        change.addActionListener(e -> openCharacter());
+        JPanel me = new JPanel(new BorderLayout(0, 6));
+        me.setOpaque(false);
+        me.add(characterView, BorderLayout.CENTER);
+        me.add(change, BorderLayout.SOUTH);
+        card.add(me, BorderLayout.WEST);
 
         JPanel texts = new JPanel(new GridLayout(3, 1, 0, 2));
         texts.setOpaque(false);
@@ -126,14 +127,6 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         texts.add(lblRecord);
         texts.add(lblRank);
         card.add(texts, BorderLayout.CENTER);
-
-        Theme.RoundButton change = Theme.button("캐릭터 바꾸기", Theme.NEUTRAL);
-        change.setPreferredSize(new Dimension(130, 44));
-        change.addActionListener(e -> openCharacter());
-        JPanel side = new JPanel(new GridBagLayout()); // 버튼을 세로 가운데에 둔다
-        side.setOpaque(false);
-        side.add(change);
-        card.add(side, BorderLayout.EAST);
         return card;
     }
 
@@ -190,7 +183,7 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
             int rank = Integer.parseInt(f[0]), win = Integer.parseInt(f[1]), lose = Integer.parseInt(f[2]);
             if (rank == 0) {
                 lblRecord.setText("아직 전적이 없습니다");
-                lblRank.setText("한 판을 끝까지 하면 기록됩니다");
+                lblRank.setText("게임을 끝까지 하면 기록됩니다");
             } else {
                 lblRecord.setText(win + "승 " + lose + "패  ·  승률 " + Math.round(win * 100.0 / (win + lose)) + "%");
                 lblRank.setText("랭킹 " + rank + "위");
@@ -224,11 +217,11 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
 
     /** 내 캐릭터가 발판 위에서 숨 쉬듯 살짝 들썩이는 그림 */
     private static class CharacterView extends JComponent {
-        private static final int SCALE = 4;
+        private static final int SCALE = 3;
         private final Timer frameTimer = new Timer(120, e -> repaint());
 
         CharacterView() {
-            setPreferredSize(new Dimension(120, 120));
+            setPreferredSize(new Dimension(120, 92));
             setOpaque(false);
         }
 

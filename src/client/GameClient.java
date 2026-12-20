@@ -47,6 +47,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     private final List<String> wordChain = new ArrayList<>();     // 이번 판에 이어진 단어
     private String currentTurn = "";
     private boolean gameRunning = false;
+    private boolean showingResult = false; // 게임이 끝난 뒤 다음 판 준비 전까지 "게임 종료" 표시를 유지
     private String myItem = Protocol.ITEM_HEAL;
     private boolean itemUsed = false;
 
@@ -346,7 +347,11 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         for (String name : players) {
             hpMap.putIfAbsent(name, startHp);
         }
-        if (!gameRunning) showWaitingHeader();
+        // 게임 종료 직후 서버가 명단을 다시 보내도, 아무도 준비하지 않았으면 결과 표시를 덮어쓰지 않는다
+        if (!gameRunning && !(showingResult && readySet.isEmpty())) {
+            showingResult = false;
+            showWaitingHeader();
+        }
         refreshBoard();
         updateControls();
     }
@@ -375,6 +380,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         if (firstTurn) {
             // 게임 시작 후 첫 턴: 이전 판 기록을 지운다
             gameRunning = true;
+            showingResult = false;
             itemUsed = false;
             Music.play(MusicTracks.game());
             wordChain.clear();
@@ -426,6 +432,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     // GAME_OVER|승자
     private void onGameOver(String winner) {
         gameRunning = false;
+        showingResult = true;
         currentTurn = "";
         board.setWinner(winner);
         board.setHint(null);

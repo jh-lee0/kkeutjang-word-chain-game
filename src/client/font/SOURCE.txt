@@ -1,0 +1,5 @@
+게임에 쓴 글꼴 출처
+
+갈무리 (Galmuri) 도트 글꼴, quiple
+https://github.com/quiple/galmuri
+라이선스: SIL Open Font License 1.1 (같은 폴더의 LICENSE-galmuri.md)

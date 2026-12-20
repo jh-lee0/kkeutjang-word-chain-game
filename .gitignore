@@ -22,3 +22,13 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# IntelliJ IDEA
+.idea/
+out/
+
+# 서버가 실행 중에 만드는 랭킹 기록
+ranking.txt
+
+# 이클립스 빌드 결과
+bin/

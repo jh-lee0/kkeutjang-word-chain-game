@@ -8,9 +8,7 @@ import java.awt.Window;
 import javax.swing.BorderFactory;
 import javax.swing.JTextArea;
 
-/**
- * 게임 방법 창. 규칙, 폭탄과 체력, 두음법칙, 아이템을 글로 설명한다.
- */
+// 게임 방법 창
 public class HelpDialog extends PixelDialog {
 
     public HelpDialog(Window owner) {

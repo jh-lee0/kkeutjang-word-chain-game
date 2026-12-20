@@ -24,19 +24,15 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.Timer;
 
-/**
- * 메인 화면. 로그인하면 처음 나오는 화면이다.
- * 왼쪽에 게임 이름, 오른쪽 위에 내 캐릭터와 전적, 그 아래 [게임 시작]과 랭킹, 게임 방법, 설정, 종료 메뉴가 있다.
- * 로비에서 [메인으로]를 누르면 다시 이 화면으로 돌아오고, 전적을 새로 받아 온다.
- */
+// 메인 화면 (내 정보, 게임 시작, 랭킹, 게임 방법, 설정)
 public class MainFrame extends JFrame implements ServerConnection.MessageListener {
     private final ServerConnection connection;
     private final String username;
     private final CharacterView characterView = new CharacterView();
     private final JLabel lblRecord = Theme.label("전적 불러오는 중...", Theme.BODY_BOLD, Theme.ACCENT);
     private final JLabel lblRank = Theme.label(" ", Theme.BODY, Theme.TEXT_MUTED);
-    private LobbyFrame lobby;              // 처음 [게임 시작]을 누를 때 만든다
-    private RankingDialog rankingDialog;   // 랭킹 창이 열려 있는 동안 서버 응답을 넘겨준다
+    private LobbyFrame lobby;              // 처음 [게임 시작]을 누를 때 만듦
+    private RankingDialog rankingDialog;   // 랭킹 창이 열려 있는 동안 서버 응답을 넘겨줌
 
     public MainFrame(ServerConnection connection, String username) {
         this.connection = connection;
@@ -55,7 +51,7 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         });
 
         JPanel root = new Theme.BackgroundPanel(new BorderLayout(28, 0), true);
-        root.setBorder(BorderFactory.createEmptyBorder(26, 32, 104, 36)); // 아래는 무대 바닥 그림이 보이게 비워 둔다
+        root.setBorder(BorderFactory.createEmptyBorder(26, 32, 104, 36)); // 아래는 무대 바닥 그림이 보이게 비워 둠
         setContentPane(root);
 
         root.add(buildTitle(), BorderLayout.WEST);
@@ -83,8 +79,7 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         return panel;
     }
 
-    // 오른쪽: 내 정보 카드, 게임 시작, 나머지 메뉴.
-    // 칸 높이를 정해 두는 BorderLayout을 쓴다 (GridBagLayout은 폭이 모자라면 버튼을 최소 크기로 줄여 버린다)
+    // 오른쪽: 내 정보 카드, 게임 시작, 나머지 메뉴
     private JPanel buildRight() {
         JPanel right = new JPanel(new BorderLayout(0, 14));
         right.setOpaque(false);
@@ -107,7 +102,7 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         return right;
     }
 
-    // 왼쪽에 내 캐릭터와 [캐릭터 변경], 오른쪽에 닉네임과 전적
+    // 왼쪽에 내 캐릭터, 오른쪽에 닉네임과 전적
     private JPanel buildProfile() {
         JPanel card = Theme.card();
         card.setLayout(new BorderLayout(20, 0));
@@ -138,7 +133,7 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         return b;
     }
 
-    // 로비로 이동. 로비가 서버 메시지를 받도록 바꾸고 이 창은 숨긴다
+    // 로비로 이동 (서버 메시지도 로비가 받게 바꿈)
     private void openLobby() {
         if (lobby == null) lobby = new LobbyFrame(connection, this, username);
         connection.setListener(lobby);
@@ -147,7 +142,7 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         setVisible(false);
     }
 
-    // 로비에서 [메인으로]를 눌렀을 때. 그사이 게임을 했을 수 있으니 전적을 다시 받는다
+    // 로비에서 돌아왔을 때 (그사이 게임했을 수 있어서 전적 다시 요청)
     public void returnToMain(Window from) {
         connection.setListener(this);
         Theme.placeLike(this, from);
@@ -155,7 +150,7 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         setVisible(true);
     }
 
-    // 캐릭터를 고르면 저장하고 서버에 알린다 (다음 접속 때도 같은 캐릭터로 들어간다)
+    // 캐릭터를 바꾸면 저장하고 서버에도 알림
     private void openCharacter() {
         int before = CharacterDialog.saved();
         int chosen = CharacterDialog.choose(this, before);
@@ -165,20 +160,20 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         characterView.repaint();
     }
 
-    // 내 전적은 랭킹 응답에 같이 들어 있다
+    // 내 전적은 랭킹 응답에 같이 들어 있음
     private void requestRecord() {
         connection.send(Protocol.RANKING);
     }
 
-    // 창을 연 뒤 요청한다. 응답은 창이 열려 있는 동안 onMessage로 와서 창에 채워진다
+    // 랭킹 창을 먼저 열고 요청
     private void openRanking() {
         rankingDialog = new RankingDialog(this);
         requestRecord();
-        rankingDialog.setVisible(true); // 모달 창이라 닫힐 때까지 여기서 기다린다
+        rankingDialog.setVisible(true); // 창이 닫힐 때까지 여기서 기다림
         rankingDialog = null;
     }
 
-    // RANKING 본문: 내순위|내승|내패|...
+    // 랭킹 응답 처리
     private void showRecord(String body) {
         String[] f = body.split("\\|", 4);
         if (f.length < 3) return;
@@ -208,7 +203,7 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
                 showRecord(body);
                 if (rankingDialog != null) rankingDialog.showRanking(body, username);
             }
-            default -> { } // 방 목록 등은 로비에서 받는다
+            default -> { } // 방 목록 같은 건 로비에서 받음
         }
     }
 
@@ -218,7 +213,7 @@ public class MainFrame extends JFrame implements ServerConnection.MessageListene
         exitApp();
     }
 
-    /** 내 캐릭터가 발판 위에서 숨 쉬듯 살짝 들썩이는 그림 */
+    // 발판 위에서 숨 쉬듯 들썩이는 내 캐릭터 그림
     private static class CharacterView extends JComponent {
         private static final int SCALE = 3;
         private final Timer frameTimer = new Timer(120, e -> repaint());

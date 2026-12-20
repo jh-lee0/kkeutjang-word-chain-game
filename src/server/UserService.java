@@ -8,21 +8,21 @@ import java.io.IOException;
 import java.net.Socket;
 
 public class UserService extends Thread {
-    private static final int MAX_CHAT_LENGTH = 100; // 채팅 한 번에 보낼 수 있는 글자 수
-    private static final int MAX_WORD_LENGTH = 30;  // 단어 최대 글자 수 (사전 단어보다 충분히 길게)
+    private static final int MAX_CHAT_LENGTH = 100; // 채팅 최대 글자 수
+    private static final int MAX_WORD_LENGTH = 30;  // 단어 최대 글자 수
 
     private Socket socket; // 이 사용자와 연결된 소켓
     private GameServer server; // users 명단에 접근하기 위해 서버 참조
     private DataInputStream dis;
     private DataOutputStream dos;
     private volatile String username = "";
-    private int hp = 3; // 기본 체력 3
+    private int hp = 3; // 체력
     private volatile Room room;  // 지금 들어가 있는 방 (로비에 있으면 null)
-    private volatile int character = 0;        // 고른 캐릭터 번호 (0 ~ 3)
-    private boolean ready = false;             // 방에서 [준비]를 눌렀는지 (방장은 쓰지 않음)
+    private volatile int character = 0;        // 캐릭터 번호 (0 ~ 3)
+    private boolean ready = false;             // 방에서 [준비]를 눌렀는지
     private String item = Protocol.ITEM_HEAL; // 게임 전에 고른 아이템
     private boolean itemUsed = false;          // 이번 판에 아이템을 썼는지
-    private final Object writeLock = new Object(); // 여러 스레드가 동시에 보내도 메시지가 섞이지 않게 하는 락
+    private final Object writeLock = new Object(); // 여러 스레드가 동시에 보내도 메시지가 안 섞이게 하는 락
 
     public UserService(Socket socket, GameServer server) {
         this.socket = socket;
@@ -36,7 +36,7 @@ public class UserService extends Thread {
     }
 
     // 지정한 사용자에게 메시지 보내기
-    // 사용자 스레드, 타이머 스레드, 다른 사람의 스레드가 동시에 부를 수 있으므로 한 번에 하나씩만 쓴다
+    // 내 스레드, 타이머 스레드, 다른 사람 스레드가 동시에 부를 수 있어서 한 번에 하나씩만 보냄
     public void writeOne(String msg) {
         synchronized (writeLock) {
             try {
@@ -122,8 +122,7 @@ public class UserService extends Thread {
                 try {
                     handleMessage(parts[0], parts.length > 1 ? parts[1] : "");
                 } catch (RuntimeException e) {
-                    // 메시지 하나 처리 중 오류가 나도 스레드가 죽지 않게 한다.
-                    // 스레드가 죽으면 이 사용자가 방에서 빠지지 않아 그 사람 차례에서 게임이 멈춘다
+                    // 메시지 하나 처리하다 오류가 나도 스레드가 안 죽게 (죽으면 그 사람 차례에서 게임이 멈춤)
                     System.out.println("메시지 처리 오류 (" + username + "): " + msg + " / " + e);
                 }
             }
@@ -134,7 +133,7 @@ public class UserService extends Thread {
         }
     }
 
-    // 명령어별로 처리할 메서드를 고른다
+    // 명령어에 따라 처리할 메서드 고르기
     private void handleMessage(String cmd, String body) {
         if (username.isEmpty() && !cmd.equals(Protocol.JOIN)) return; // 닉네임 등록 전 명령은 무시
 
@@ -152,8 +151,8 @@ public class UserService extends Thread {
         }
     }
 
-    // JOIN|닉네임|캐릭터번호. 접속 직후 닉네임 등록 → 로비에 들어오므로 방 목록을 보내 준다.
-    // 구분자가 들어 있으면 서버가 고친 이름을 WELCOME으로 알려 주고, 이미 접속 중인 이름이면 거절한다.
+    // 접속하고 닉네임 등록 (등록되면 로비로 들어가니까 방 목록도 보냄)
+    // 이미 접속 중인 이름이면 거절
     private void handleJoin(String body) {
         if (!username.isEmpty()) return; // 이미 등록됨
         String[] f = body.split("\\|");
@@ -167,7 +166,7 @@ public class UserService extends Thread {
         writeOne(server.buildRoomList());
     }
 
-    // CHARACTER|번호. 방 안에서 바꾸면 방 사람들 화면에도 바로 바뀐다
+    // 캐릭터 바꾸기 (방 안이면 방 사람들 화면에도 바로 바뀜)
     private void handleCharacter(String body) {
         character = parseCharacter(body);
         Room myRoom = room;
@@ -184,7 +183,7 @@ public class UserService extends Thread {
         }
     }
 
-    // CREATE_ROOM|제목|제한시간|체력|최대인원
+    // 방 만들기
     private void handleCreateRoom(String body) {
         if (room != null) {
             writeOne(Protocol.make(Protocol.ROOM_FAIL, "이미 방에 들어가 있습니다."));
@@ -192,7 +191,7 @@ public class UserService extends Thread {
         }
         String[] f = body.split("\\|");
         try {
-            // 방 목록 형식에 쓰는 구분자(, ; |)는 제목에서 지운다
+            // , ; | 는 방 목록 구분자라서 제목에서 지움
             String title = f[0].replaceAll("[,;|]", "").trim();
             int timeLimit = Integer.parseInt(f[1]);
             int hp = Integer.parseInt(f[2]);
@@ -210,7 +209,7 @@ public class UserService extends Thread {
         }
     }
 
-    // JOIN_ROOM|방번호
+    // 방 번호로 입장
     private void handleJoinRoom(String body) {
         if (room != null) {
             writeOne(Protocol.make(Protocol.ROOM_FAIL, "이미 방에 들어가 있습니다."));
@@ -223,7 +222,7 @@ public class UserService extends Thread {
         }
     }
 
-    // 채팅, 단어, 게임 시작, 아이템은 방 안에서만 쓸 수 있다
+    // 채팅, 단어, 게임 시작, 아이템은 방 안에서만 쓸 수 있음
     private void handleRoomCommand(String cmd, String body) {
         Room myRoom = room;
         if (myRoom == null) {
@@ -240,7 +239,7 @@ public class UserService extends Thread {
         }
     }
 
-    // 너무 긴 글은 자른다. writeUTF는 한 번에 64KB까지만 보낼 수 있어, 아주 긴 글은 다른 사람에게 전달되지 않는다
+    // 너무 긴 글은 자름 (writeUTF는 한 번에 64KB까지만 보낼 수 있음)
     private static String limit(String text, int max) {
         return text.length() > max ? text.substring(0, max) : text;
     }

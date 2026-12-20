@@ -42,12 +42,9 @@ import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicComboBoxUI;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 
-/**
- * 모든 화면이 같이 쓰는 색, 글꼴, 컴포넌트 스타일.
- * 테마: 폭탄 돌리기 (도트). 도트 글꼴, 각진 테두리, 픽셀로 뭉갠 그림을 쓴다.
- */
+// 모든 화면이 같이 쓰는 색, 글꼴, 버튼 모양 (도트 테마)
 public final class Theme {
-    // 색상 (16색 도트 팔레트에서 골랐다)
+    // 색상
     public static final Color BACKGROUND = new Color(26, 28, 44);
     public static final Color BACKGROUND_2 = new Color(41, 54, 111);
     public static final Color SURFACE = new Color(51, 60, 87);
@@ -70,7 +67,7 @@ public final class Theme {
     };
 
     // 글꼴
-    // 갈무리 도트 글꼴 (client/font 폴더). 읽지 못하면 맑은 고딕으로 대신한다
+    // 갈무리 도트 글꼴 (못 읽으면 맑은 고딕)
     private static final Font PIXEL = loadFont("Galmuri14.ttf");
     private static final Font PIXEL_BOLD = loadFont("Galmuri11-Bold.ttf");
     public static final Font LOGO = PIXEL_BOLD.deriveFont(55f);
@@ -96,11 +93,7 @@ public final class Theme {
         installButtonSounds();
     }
 
-    /**
-     * 프로그램 안의 모든 버튼(콤보 상자 포함)에 누름 소리를 단다.
-     * 버튼마다 따로 달지 않고 마우스와 키보드 이벤트를 한곳에서 받는다.
-     * 누르는 순간 메뉴 선택음, 비활성 버튼을 누르면 거부음.
-     */
+    // 프로그램 안의 모든 버튼에 누름 소리 달기 (버튼마다 따로 안 달고 한곳에서)
     private static void installButtonSounds() {
         Toolkit.getDefaultToolkit().addAWTEventListener(e -> {
             if (e instanceof MouseEvent) {
@@ -125,11 +118,7 @@ public final class Theme {
         }, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
     }
 
-    /**
-     * 화면을 바꿀 때 새 창을 이전 창이 있던 자리에 둔다 (매번 화면 가운데로 튀지 않게).
-     * 창 크기가 달라도 가운데를 맞추고, 화면(작업 표시줄 제외) 밖으로 나가지 않게 당긴다.
-     * 그래서 창을 화면 왼쪽 절반에 붙여 두었다면 다음 창도 왼쪽에 뜬다.
-     */
+    // 화면이 바뀔 때 새 창을 이전 창 자리에 띄움
     public static void placeLike(Window next, Window prev) {
         if (prev == null) {
             next.setLocationRelativeTo(null);
@@ -146,12 +135,12 @@ public final class Theme {
         next.setLocation(x, y);
     }
 
-    // value를 [min, max] 안으로. 창이 화면보다 크면 왼쪽(위쪽)에 맞춘다
+    // value를 min~max 사이로 맞춤 (창이 화면보다 크면 왼쪽 위에 붙임)
     private static int fit(int value, int min, int max) {
         return Math.max(min, Math.min(value, max));
     }
 
-    /** 알림 창. 기본 알림 창 대신 도트 모양 창과 도트 버튼을 쓴다. Enter나 Esc로도 닫힌다 */
+    // 기본 알림 창 대신 쓰는 도트 모양 알림 창
     public static void message(Component parent, String title, String text, boolean error) {
         Window owner = parent == null || parent instanceof Window ? (Window) parent : SwingUtilities.getWindowAncestor(parent);
         JDialog dialog = new JDialog(owner, title, java.awt.Dialog.ModalityType.APPLICATION_MODAL);
@@ -226,7 +215,7 @@ public final class Theme {
         cb.setBackground(SURFACE_LIGHT);
         cb.setForeground(TEXT);
         cb.setBorder(BorderFactory.createLineBorder(BORDER));
-        // 오른쪽 화살표 버튼을 어두운 바탕에 노란 삼각형으로 직접 그린다
+        // 콤보 상자 오른쪽 화살표 버튼
         cb.setUI(new BasicComboBoxUI() {
             @Override
             protected JButton createArrowButton() {
@@ -247,7 +236,7 @@ public final class Theme {
                 return arrow;
             }
 
-            // 닫혀 있을 때 보이는 선택값: 기본 그리기 대신 어두운 바탕에 흰 글씨로 직접 그린다
+            // 콤보 상자에 고른 값 표시
             @Override
             public void paintCurrentValueBackground(Graphics g, Rectangle bounds, boolean hasFocus) {
                 g.setColor(SURFACE_LIGHT);
@@ -281,7 +270,7 @@ public final class Theme {
         return cb;
     }
 
-    // 둥근 모서리 카드 패널
+    // 둥근 카드 패널
     public static RoundPanel card() {
         RoundPanel p = new RoundPanel(SURFACE, BORDER);
         p.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
@@ -298,7 +287,7 @@ public final class Theme {
         return sp;
     }
 
-    // 0~100 크기 조절 막대. 홈은 어두운 칸, 채워진 부분은 주황, 손잡이는 노란 도트 상자
+    // 0~100 크기 조절 막대
     public static javax.swing.JSlider slider(int value) {
         javax.swing.JSlider s = new javax.swing.JSlider(0, 100, value);
         s.setOpaque(false);
@@ -361,7 +350,7 @@ public final class Theme {
         });
     }
 
-    // 도트 느낌: 가장자리를 부드럽게 하지 않고 픽셀 그대로 그리는 Graphics2D (다 쓰면 dispose)
+    // 가장자리를 부드럽게 안 하고 픽셀 그대로 그리는 Graphics2D
     public static Graphics2D smooth(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
@@ -370,7 +359,7 @@ public final class Theme {
         return g2;
     }
 
-    /** 도트 상자: 채운 사각형에 검은 외곽선, 위·왼쪽 밝은 선, 아래·오른쪽 어두운 선 (눌리면 반대) */
+    // 도트 상자 그리기 (눌리면 밝은 선과 어두운 선이 반대)
     public static void pixelBox(Graphics2D g, int x, int y, int w, int h, Color fill, boolean pressed) {
         g.setColor(BORDER);
         g.fillRect(x, y, w, h);
@@ -402,14 +391,11 @@ public final class Theme {
 
     // ===== 직접 그리는 컴포넌트 =====
 
-    /**
-     * 도트 버튼. 아래쪽에 두께가 있어서 누르면 버튼이 아래로 들어간다.
-     * 마우스를 올리면 밝게, 비활성이면 회색. 누르면 선택음 (비활성 버튼을 누르면 거부음)
-     */
+    // 도트 버튼 (누르면 아래로 쑥 들어감)
     public static class RoundButton extends JButton {
-        private static final int DEPTH = 4;   // 버튼 두께 (눌리면 이만큼 내려간다)
+        private static final int DEPTH = 4;   // 버튼 두께 (눌리면 이만큼 내려감)
         private Color color;
-        private Color outline;   // 선택된 아이템처럼 강조할 때 테두리 색 (없으면 null)
+        private Color outline;   // 고른 아이템처럼 강조할 때 테두리 색 (없으면 null)
         private boolean hover = false;
 
         public RoundButton(String text, Color color) {
@@ -437,7 +423,7 @@ public final class Theme {
             });
         }
 
-        // Enter 등 코드로 누를 때도 눌림 모양과 선택음를 낸다 (마우스로 누를 때 소리는 installButtonSounds)
+        // Enter로 누를 때도 눌리는 모양과 소리 내기
         @Override
         public void doClick(int pressTime) {
             if (isEnabled()) Sound.click();
@@ -464,9 +450,9 @@ public final class Theme {
             else fill = color;
             boolean pressed = getModel().isArmed() && getModel().isPressed();
             int w = getWidth(), h = getHeight();
-            int top = pressed ? DEPTH : 0;        // 눌리면 윗면이 두께만큼 내려온다
+            int top = pressed ? DEPTH : 0;        // 눌리면 윗면이 두께만큼 내려옴
             int faceH = h - DEPTH;
-            // 버튼 두께 (윗면 아래로 보이는 어두운 옆면)
+            // 윗면 아래로 보이는 어두운 옆면
             g2.setColor(BORDER);
             g2.fillRect(0, DEPTH, w, faceH);
             g2.setColor(fill.darker().darker());
@@ -481,7 +467,7 @@ public final class Theme {
             }
             g2.dispose();
             setForeground(isEnabled() ? Color.WHITE : TEXT_MUTED);
-            // 글자와 아이콘도 윗면과 같이 움직인다
+            // 글자와 아이콘도 윗면이랑 같이 움직임
             Graphics2D tg = (Graphics2D) g.create();
             tg.translate(0, top - DEPTH / 2);
             super.paintComponent(tg);
@@ -489,7 +475,7 @@ public final class Theme {
         }
     }
 
-    /** 둥근 모서리 패널. 바탕색과 테두리색을 정할 수 있다 */
+    // 둥근 패널
     public static class RoundPanel extends JPanel {
         private final Color fill;
         private final Color line;
@@ -508,9 +494,9 @@ public final class Theme {
         }
     }
 
-    /** 창 전체 배경: 위에서 아래로 어두운 그라데이션과 옅은 점 무늬 */
+    // 창 전체 배경 (어두운 그라데이션과 점 무늬)
     public static class BackgroundPanel extends JPanel {
-        private final boolean scenic;   // true면 밤 마을 무대 그림을 깐다 (로그인, 로비)
+        private final boolean scenic;   // true면 밤 마을 무대 그림을 깜 (로그인, 로비)
 
         public BackgroundPanel(LayoutManager layout) {
             this(layout, false);
@@ -532,7 +518,7 @@ public final class Theme {
                 g2.setColor(mix(BACKGROUND, BACKGROUND_2, t));
                 g2.fillRect(0, h * i / bands, w, h / bands + 1);
             }
-            // 반짝이는 별 (위치는 고정, 4x4 도트)
+            // 반짝이는 별
             java.util.Random r = new java.util.Random(42);
             for (int i = 0; i < w * h / 9000; i++) {
                 int x = r.nextInt(Math.max(1, w)) / 4 * 4, y = r.nextInt(Math.max(1, h)) / 4 * 4;

@@ -12,9 +12,7 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
-/**
- * 방 만들기 옵션 창. 확인을 누르면 isConfirmed()가 true가 되고, 입력값을 getter로 꺼낸다.
- */
+// 방 만들기 옵션 창
 public class CreateRoomDialog extends JDialog {
     // 난이도 이름과 제한시간(초)
     private static final String[] DIFFICULTY_NAMES = {"쉬움 (15초)", "보통 (10초)", "어려움 (5초)"};
@@ -27,7 +25,7 @@ public class CreateRoomDialog extends JDialog {
     private boolean confirmed = false;
 
     public CreateRoomDialog(JFrame owner, String username) {
-        super(owner, "방 만들기", true); // true: 이 창을 닫을 때까지 뒤 화면을 막는 모달 창
+        super(owner, "방 만들기", true); // 이 창을 닫을 때까지 뒤 화면은 못 누름
         setSize(360, 470);
         setLocationRelativeTo(owner);
         setResizable(false);
@@ -76,7 +74,7 @@ public class CreateRoomDialog extends JDialog {
         return confirmed;
     }
 
-    // 서버 메시지 구분자(| , ;)는 제목에 쓸 수 없으므로 지운다
+    // | , ; 는 메시지 구분자라서 제목에서 지움
     public String getRoomTitle() {
         return txtTitle.getText().replaceAll("[|,;]", "").trim();
     }
@@ -93,7 +91,7 @@ public class CreateRoomDialog extends JDialog {
         return (Integer) cbMaxPlayers.getSelectedItem();
     }
 
-    // 방 목록에서 제한시간을 난이도 이름으로 바꿔 보여 줄 때 쓴다
+    // 제한시간을 보고 난이도 이름으로 바꿔 줌
     public static String difficultyName(int seconds) {
         for (int i = 0; i < DIFFICULTY_SECONDS.length; i++) {
             if (DIFFICULTY_SECONDS[i] == seconds) return DIFFICULTY_NAMES[i];

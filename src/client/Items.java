@@ -2,10 +2,7 @@ package client;
 
 import common.Protocol;
 
-/**
- * 아이템 종류(Protocol.ITEM_*)를 화면에 보여 줄 이름과 설명으로 바꾼다.
- * 아이콘 그림은 img 폴더의 heal.png, hint.png, halve.png를 쓴다.
- */
+// 아이템 종류를 화면에 보여 줄 이름과 설명으로 바꿔 줌
 public final class Items {
     private Items() {}
 

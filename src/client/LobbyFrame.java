@@ -27,29 +27,25 @@ import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
-/**
- * 로비(대기실). 방 목록을 보여 주고, 방을 만들거나 골라 들어간다.
- * 메인 화면의 [게임 시작]으로 들어오고, [메인으로]나 창 닫기로 메인 화면에 돌아간다.
- * 방에 들어가면 이 창은 숨기고 게임 화면(GameClient)을 띄우며, 방에서 나오면 다시 보인다.
- */
+// 로비 (방 목록, 방 만들기, 입장)
 public class LobbyFrame extends JFrame implements ServerConnection.MessageListener {
     private static final String[] COLUMNS = {"번호", "방 제목", "난이도", "체력", "인원", "상태"};
 
     private final ServerConnection connection;
     private final MainFrame main;
     private final String username;
-    private final java.util.Set<String> knownRooms = new java.util.HashSet<>(); // 새 방 알림음을 위해 본 방 번호 기억
+    private final java.util.Set<String> knownRooms = new java.util.HashSet<>(); // 새 방이 생겼는지 확인하기 위해 기억해 두는 방 번호
     private boolean roomListLoaded = false;
 
     private final JLabel lblWelcome = Theme.label(" ", Theme.BODY, Theme.TEXT_MUTED);
     private final DefaultTableModel tableModel = new DefaultTableModel(COLUMNS, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
-            return false; // 표는 보기 전용
+            return false; // 표는 보기만 가능
         }
     };
     private final JTable roomTable = new JTable(tableModel) {
-        // 방이 하나도 없으면 빈 표 가운데에 안내 문구를 그린다
+        // 방이 하나도 없으면 표 가운데에 안내 문구
         @Override
         protected void paintComponent(Graphics g) {
             super.paintComponent(g);
@@ -127,7 +123,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
         roomTable.getColumnModel().getColumn(1).setPreferredWidth(220);
         roomTable.getColumnModel().getColumn(2).setPreferredWidth(150);
 
-        // 방을 더블클릭하면 입장
+        // 방을 더블클릭해도 입장
         roomTable.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -168,7 +164,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
 
     private void openCreateRoomDialog() {
         CreateRoomDialog dialog = new CreateRoomDialog(this, username);
-        dialog.setVisible(true); // 모달 창이라 닫힐 때까지 여기서 기다린다
+        dialog.setVisible(true); // 창이 닫힐 때까지 여기서 기다림
         if (dialog.isConfirmed()) {
             connection.send(Protocol.CREATE_ROOM, dialog.getRoomTitle(),
                     String.valueOf(dialog.getTimeLimit()),
@@ -186,7 +182,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
         connection.send(Protocol.JOIN_ROOM, String.valueOf(tableModel.getValueAt(row, 0)));
     }
 
-    // ROOM_LIST|번호,제목,제한시간,체력,인원,최대인원,게임중여부;...
+    // 방 목록 처리
     private void updateRoomList(String body) {
         tableModel.setRowCount(0);
         boolean newRoom = false;
@@ -205,29 +201,29 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
                     playing ? "게임 중" : "대기 중"
             });
         }
-        // 처음 받은 목록이 아니고 새 방이 생겼으며 로비를 보고 있을 때만 알림음
+        // 처음 받은 목록이 아니고 새 방이 생겼으면 알림음
         if (newRoom && isVisible()) Sound.newRoom();
         roomListLoaded = true;
     }
 
-    // ROOM_JOINED|번호|제목|제한시간|체력|최대인원 → 게임 화면으로 전환
+    // 방 입장 성공하면 게임 화면으로 바꿈
     private void openGameRoom(String body) {
         String[] f = body.split("\\|");
         GameClient game = new GameClient(connection, this, username,
                 f[1], Integer.parseInt(f[2]), Integer.parseInt(f[3]), Integer.parseInt(f[4]));
-        connection.setListener(game); // 이후 서버 메시지는 게임 화면이 받는다
+        connection.setListener(game); // 이제부터 서버 메시지는 게임 화면이 받음
         Theme.placeLike(game, this);
         game.setVisible(true);
         setVisible(false);
     }
 
-    // 메인 화면에서 [게임 시작]으로 들어올 때. 최신 방 목록을 요청한다
+    // 메인 화면에서 들어올 때 최신 방 목록 요청
     public void enter() {
         setVisible(true);
         connection.send(Protocol.ROOM_LIST);
     }
 
-    // 게임 화면에서 방을 나왔을 때 호출된다
+    // 게임 방에서 나와서 로비로 돌아왔을 때
     public void returnToLobby(Window from) {
         connection.setListener(this);
         Theme.placeLike(this, from);
@@ -249,7 +245,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
             case Protocol.ROOM_LIST -> updateRoomList(body);
             case Protocol.ROOM_JOINED -> openGameRoom(body);
             case Protocol.ROOM_FAIL -> Theme.message(this, "알림", body, true);
-            default -> { } // 로비에서는 다른 메시지를 쓰지 않는다
+            default -> { } // 로비에서는 다른 메시지를 안 씀
         }
     }
 
@@ -259,7 +255,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
         exitApp();
     }
 
-    // 표 머리글: 어두운 바탕에 노란 글씨
+    // 표 머리글 (어두운 바탕에 노란 글씨)
     private static class HeaderRenderer extends DefaultTableCellRenderer {
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
@@ -276,7 +272,7 @@ public class LobbyFrame extends JFrame implements ServerConnection.MessageListen
         }
     }
 
-    // 방 목록 칸: 줄마다 배경을 번갈아 칠하고, 상태 칸은 색으로 구분
+    // 방 목록 칸 (줄마다 배경색을 번갈아 칠함)
     private static class RoomCellRenderer extends DefaultTableCellRenderer {
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,

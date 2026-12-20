@@ -10,10 +10,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 
-/**
- * 랭킹 창. 열 때 서버에 RANKING을 요청하고, 응답이 오면 showRanking으로 표를 채운다.
- * 승이 많은 순으로 상위 10명과 내 기록을 보여 준다.
- */
+// 랭킹 창 (상위 10명과 내 기록)
 public class RankingDialog extends PixelDialog {
     private final JPanel table = new JPanel(new GridLayout(0, 1, 0, 2));
     private final JLabel lblMine = Theme.label("불러오는 중...", Theme.BODY_BOLD, Theme.ACCENT);
@@ -25,7 +22,7 @@ public class RankingDialog extends PixelDialog {
         body.add(lblMine, BorderLayout.SOUTH);
     }
 
-    // RANKING 본문: 내순위|내승|내패|이름,승,패;이름,승,패;...
+    // 랭킹 응답 처리
     public void showRanking(String data, String me) {
         String[] f = data.split("\\|", 4);
         if (f.length < 4) return;

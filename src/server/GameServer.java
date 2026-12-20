@@ -12,22 +12,17 @@ import java.net.SocketException;
 import java.util.Collections;
 import java.util.Vector;
 
-/**
- * 서버 본체. 접속을 받아 UserService 스레드를 만들고, 방 목록을 관리한다.
- * 끝말잇기 진행은 각 Room이 맡는다.
- *
- * 락 순서: GameServer → Room → (users/rooms 목록, 소켓 쓰기). 반대 방향으로는 잡지 않아 교착을 막는다.
- */
+// 서버 (접속을 받아 사용자마다 UserService 스레드를 만들고 방 목록 관리)
 public class GameServer {
-    private final Vector<UserService> users = new Vector<>(); // 접속한 모든 사용자 (로비 포함)
-    private final Vector<Room> rooms = new Vector<>();        // 만들어진 방 목록
-    private final WordDictionary dictionary = new WordDictionary(); // 모든 방이 같이 쓰는 사전
-    private final RankingStore ranking = new RankingStore("ranking.txt"); // 닉네임별 승패 기록 (서버 폴더에 저장)
-    private int nextRoomId = 1;                                // 다음에 만들 방 번호
+    private final Vector<UserService> users = new Vector<>(); // 접속한 모든 사용자
+    private final Vector<Room> rooms = new Vector<>();        // 방 목록
+    private final WordDictionary dictionary = new WordDictionary(); // 단어 사전 (모든 방이 같이 씀)
+    private final RankingStore ranking = new RankingStore("ranking.txt"); // 승패 기록
+    private int nextRoomId = 1;                                // 다음 방 번호
 
-    // 단어 사전 파일 경로는 실행할 때 인자로 바꿀 수 있다
+    // 사전 파일 경로 (실행 인자로 변경 가능)
     public void start(String dictionaryPath) {
-        // 사전이 비어 있으면 모든 단어가 오답이 되므로 서버를 켜지 않는다 (실행 폴더가 달라 경로를 못 찾는 경우가 많다)
+        // 사전이 비어 있으면 모든 단어가 오답이라 서버를 안 켬
         if (!dictionary.loadDictionary(dictionaryPath) || dictionary.getWordCount() == 0) {
             System.out.println("단어 사전을 읽지 못해 서버를 종료합니다. 경로: "
                     + new java.io.File(dictionaryPath).getAbsolutePath());
@@ -53,12 +48,12 @@ public class GameServer {
         }
     }
 
-    // 다른 컴퓨터에서 로그인 화면의 서버 IP 칸에 넣을 주소를 알려 준다 (같은 와이파이 안에서만 접속 가능)
+    // 다른 컴퓨터에서 접속할 때 넣을 IP 주소 출력
     private void printAddresses() {
         System.out.println("이 컴퓨터에서 접속: 127.0.0.1");
         try {
             for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                // 가상 머신용 가짜 네트워크는 다른 컴퓨터가 쓸 수 없으므로 뺀다
+                // 가상 머신용 네트워크는 다른 컴퓨터가 못 쓰니까 뺌
                 if (!ni.isUp() || ni.isLoopback() || ni.isVirtual() || ni.getDisplayName().contains("Virtual")) continue;
                 for (InetAddress addr : Collections.list(ni.getInetAddresses())) {
                     if (addr instanceof Inet4Address && addr.isSiteLocalAddress()) {
@@ -71,12 +66,10 @@ public class GameServer {
         }
     }
 
-    // 닉네임을 정리해서 사용자에게 정해 준다. 이미 접속 중인 이름이면 null을 돌려준다.
-    // 랭킹이 닉네임으로 쌓이므로, 같은 이름 두 명이 동시에 있으면 누구의 기록인지 알 수 없다.
-    // 검사와 등록을 한 락 안에서 해야 같은 이름 두 명이 동시에 통과하지 않는다.
+    // 닉네임 등록 (이미 접속 중인 이름이면 null)
+    // 같은 이름 두 명이 동시에 들어오지 못하게 확인이랑 등록을 한 번에 처리
     public synchronized String registerName(UserService user, String requested) {
-        // 메시지 구분자(| , ;)가 이름에 들어가면 명단 파싱이 깨지므로 지운다.
-        // 대괄호도 지운다: 서버 알림이 "[입장]", "[퇴장]"처럼 시작해서, 이름으로 알림을 흉내 낼 수 없게 한다
+        // | , ; 는 메시지 구분자라서 지우고, [입장] 같은 알림을 흉내 못 내게 대괄호도 지움
         String base = requested.replaceAll("[|,;\\[\\]]", "").trim();
         if (base.isEmpty()) base = "손님";
         if (base.length() > 10) base = base.substring(0, 10);
@@ -93,7 +86,7 @@ public class GameServer {
         return false;
     }
 
-    // 방을 만들고 만든 사람을 바로 입장시킨다 (만든 사람이 방장)
+    // 방을 만들고 만든 사람을 바로 입장시킴 (만든 사람이 방장)
     public synchronized void createRoom(UserService owner, String title, int turnTimeLimit, int startHp, int maxPlayers) {
         Room room = new Room(nextRoomId++, title, turnTimeLimit, startHp, maxPlayers, dictionary, ranking,
                 this::broadcastRoomList);
@@ -119,7 +112,7 @@ public class GameServer {
         broadcastRoomList();
     }
 
-    // 방에서 나가 로비로. 방이 비면 방을 없앤다
+    // 방 나가기 (방이 비면 방 삭제)
     public synchronized void leaveRoom(UserService user) {
         Room room = user.getRoom();
         if (room == null) return;
@@ -132,16 +125,16 @@ public class GameServer {
         broadcastRoomList();
     }
 
-    // 접속이 끊긴 사용자를 방과 서버 명단에서 지운다
+    // 접속이 끊긴 사용자를 방과 서버 명단에서 지움
     public synchronized void removeUser(UserService user) {
         leaveRoom(user);
         users.remove(user);
-        if (!user.getUsername().isEmpty()) { // 닉네임 등록 전에 끊긴 사람(거절된 접속)은 알리지 않는다
+        if (!user.getUsername().isEmpty()) { // 닉네임 등록 전에 끊긴 사람은 알리지 않음
             System.out.println(user.getUsername() + " 퇴장. 현재 접속자 수: " + users.size());
         }
     }
 
-    // 방 목록 문자열: 번호,제목,제한시간,체력,인원,최대인원,게임중여부 를 ; 로 이어 붙인다
+    // 방 목록 문자열 만들기 (방마다 ; 로 구분)
     public String buildRoomList() {
         StringBuilder sb = new StringBuilder(Protocol.ROOM_LIST + Protocol.SEP);
         Room[] snapshot = rooms.toArray(new Room[0]);
@@ -159,8 +152,8 @@ public class GameServer {
         return sb.toString();
     }
 
-    // 로비에 있는 사람들(방에 없는 사람)에게 최신 방 목록을 보낸다.
-    // Room이 락을 쥔 채로 부를 수 있으므로, 여기서는 서버 락을 잡지 않고 목록 복사본만 쓴다.
+    // 로비에 있는 사람들에게 최신 방 목록 전송
+    // Room이 락을 잡은 채로 부를 수 있어서 여기서는 락 없이 목록 복사본만 씀
     public void broadcastRoomList() {
         String list = buildRoomList();
         for (UserService u : users.toArray(new UserService[0])) {
@@ -177,7 +170,7 @@ public class GameServer {
         return null;
     }
 
-    // RANKING|내순위|내승|내패|이름,승,패;...
+    // 랭킹 응답
     public String buildRanking(String me) {
         return Protocol.make(Protocol.RANKING, ranking.buildRanking(me));
     }
@@ -187,7 +180,7 @@ public class GameServer {
     }
 
     public static void main(String[] args) {
-        // 인자가 없으면 기본 사전을 쓴다. 예: java server.GameServer 다른사전.txt
+        // 실행 인자가 없으면 기본 사전 사용
         String dictionaryPath = args.length > 0 ? args[0] : "data/words.txt";
         new GameServer().start(dictionaryPath);
     }

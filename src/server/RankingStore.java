@@ -13,14 +13,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 닉네임별 승/패 기록. 서버 폴더의 텍스트 파일에 "닉네임,승,패" 한 줄씩 저장해서 서버를 껐다 켜도 남는다.
- * 계정이 없으므로 같은 닉네임이면 같은 사람으로 본다.
- *
- * 여러 방의 타이머 스레드와 사용자 스레드가 동시에 기록하거나 읽으므로 메서드를 synchronized로 막는다.
- */
+// 닉네임별 승패 기록 (파일에 저장, 여러 방에서 동시에 기록할 수 있어서 synchronized)
 public class RankingStore {
-    private static final int TOP_COUNT = 10; // 랭킹 화면에 보여 줄 인원
+    private static final int TOP_COUNT = 10; // 랭킹 표시 인원
 
     private final String filePath;
     private final Map<String, int[]> records = new HashMap<>(); // 닉네임 → {승, 패}
@@ -29,7 +24,7 @@ public class RankingStore {
         this.filePath = filePath;
     }
 
-    // 서버 시작 때 한 번 읽는다. 파일이 없으면 기록 없이 시작한다
+    // 서버 시작 때 파일을 한 번 읽음 (파일이 없으면 기록 없이 시작)
     public synchronized void load() {
         try (BufferedReader br = new BufferedReader(
                 new InputStreamReader(new FileInputStream(filePath), StandardCharsets.UTF_8))) {
@@ -40,7 +35,7 @@ public class RankingStore {
                 try {
                     records.put(f[0], new int[]{Integer.parseInt(f[1].trim()), Integer.parseInt(f[2].trim())});
                 } catch (NumberFormatException ignored) {
-                    // 망가진 줄은 건너뛴다
+                    // 형식이 잘못된 줄은 건너뜀
                 }
             }
             System.out.println("랭킹 기록 " + records.size() + "명을 불러왔습니다.");
@@ -49,7 +44,7 @@ public class RankingStore {
         }
     }
 
-    // 한 판이 끝나면 승자는 승 +1, 같이 시작한 나머지는 패 +1 하고 바로 파일에 저장한다
+    // 한 판이 끝나면 승자는 승 +1, 나머지는 패 +1 하고 바로 저장
     public synchronized void recordGame(String winner, List<String> players) {
         for (String name : players) {
             int[] r = records.computeIfAbsent(name, k -> new int[2]);
@@ -70,10 +65,7 @@ public class RankingStore {
         }
     }
 
-    /**
-     * 랭킹 응답 본문: 내순위|내승|내패|이름,승,패;이름,승,패;...
-     * 승이 많은 순, 같으면 패가 적은 순. 기록이 없으면 내 순위는 0
-     */
+    // 랭킹 응답 문자열 (승 많은 순, 같으면 패 적은 순)
     public synchronized String buildRanking(String me) {
         List<String> names = new ArrayList<>(records.keySet());
         names.sort((a, b) -> {

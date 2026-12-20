@@ -13,11 +13,7 @@ import java.util.Map;
 import javax.imageio.ImageIO;
 import javax.swing.Icon;
 
-/**
- * client/img 폴더의 도트 그림을 불러와 정수 배율로 키워 그린다.
- * 도트가 뭉개지지 않도록 가장 가까운 픽셀 방식으로 키우고, 키운 그림은 cache에 보관해 다시 쓴다.
- * 그림 파일이 없으면 아무것도 그리지 않는다 (게임 진행에는 영향 없음).
- */
+// img 폴더의 도트 그림을 불러와서 정수 배로 키워 그림 (키운 그림은 cache에 저장해 두고 다시 씀)
 public final class Images {
     private static final Map<String, BufferedImage> originals = new HashMap<>();
     private static final Map<String, BufferedImage> scaled = new HashMap<>();
@@ -37,7 +33,7 @@ public final class Images {
         return img;
     }
 
-    // scale배로 키운 그림 (픽셀 하나가 scale x scale 칸이 된다)
+    // scale배로 키운 그림
     public static BufferedImage get(String name, int scale) {
         String key = name + "@" + scale;
         if (scaled.containsKey(key)) return scaled.get(key);
@@ -67,7 +63,7 @@ public final class Images {
         if (img != null) g.drawImage(img, (int) Math.round(x), (int) Math.round(y), null);
     }
 
-    // 배경 그림을 아래쪽에 붙여 가로로 이어 붙인다 (창이 넓어도 빈 곳이 없게)
+    // 창이 넓어도 빈 곳 없게 배경 그림을 가로로 이어 붙임
     public static void drawBackground(Graphics2D g, String name, int w, int h, int scale) {
         BufferedImage img = get(name, scale);
         if (img == null) return;

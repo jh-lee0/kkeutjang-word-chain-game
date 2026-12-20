@@ -9,9 +9,7 @@ import java.util.function.Consumer;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
 
-/**
- * 설정 창. 효과음과 배경음을 각각 켜고 끄고, 크기를 조절한다. 바꾸면 바로 저장된다.
- */
+// 설정 창 (효과음과 배경음 켜고 끄기, 크기 조절)
 public class SettingsDialog extends PixelDialog {
 
     public SettingsDialog(Window owner) {
@@ -30,7 +28,7 @@ public class SettingsDialog extends PixelDialog {
         body.add(rows, BorderLayout.NORTH);
     }
 
-    // [켬/끔] 버튼 + 크기 막대 한 줄
+    // [켬/끔] 버튼과 크기 막대 한 줄
     private static JPanel soundRow(boolean on, int volume, Consumer<Boolean> onToggle, Consumer<Integer> onVolume) {
         Theme.RoundButton toggle = Theme.button("", Theme.SUCCESS);
         toggle.setPreferredSize(new Dimension(80, 36));
@@ -44,7 +42,7 @@ public class SettingsDialog extends PixelDialog {
             slider.setEnabled(next);
             onToggle.accept(next);
         });
-        // 끌어서 놓았을 때 한 번만 적용한다 (끄는 동안 계속 저장하지 않게)
+        // 막대를 놓았을 때만 저장 (끄는 동안 계속 저장하지 않게)
         slider.addChangeListener(e -> {
             if (!slider.getValueIsAdjusting()) onVolume.accept(slider.getValue());
         });

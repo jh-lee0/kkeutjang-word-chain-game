@@ -1,21 +1,15 @@
 package common;
 
-/**
- * 두음법칙. 앞 단어가 '차량'으로 끝나면 '량'뿐 아니라 '양'으로 시작해도 된다.
- * 서버(단어 판정, 힌트)와 클라이언트(안내 문구)가 같이 쓴다.
- *
- * 한글 글자 하나는 (초성 * 588) + (중성 * 28) + 종성 + 0xAC00 으로 만들어져 있어서,
- * 초성만 바꿔 다시 조합하면 두음법칙을 적용한 글자를 얻을 수 있다.
- */
+// 두음법칙 (앞 단어가 "차량"으로 끝나면 "량"이나 "양"으로 시작 가능)
 public final class WordRule {
     private static final int BASE = 0xAC00;
     private static final int NIEUN = 2, RIEUL = 5, IEUNG = 11;     // 초성 번호: ㄴ, ㄹ, ㅇ
-    // ㅑ ㅒ ㅕ ㅖ ㅛ ㅠ ㅣ: 이 모음 앞의 ㄴ, ㄹ은 ㅇ으로 바뀐다 (녀→여, 량→양, 리→이)
+    // 이 모음 앞의 ㄴ, ㄹ은 ㅇ으로 바뀜 (녀→여, 량→양, 리→이)
     private static final int[] Y_VOWELS = {2, 3, 6, 7, 12, 17, 20};
 
     private WordRule() {}
 
-    // 두음법칙을 적용한 글자. 바뀌지 않으면 그대로 돌려준다
+    // 두음법칙을 적용한 글자 (안 바뀌면 그대로)
     public static char dueum(char c) {
         if (c < BASE || c > 0xD7A3) return c;
         int code = c - BASE;
@@ -41,7 +35,7 @@ public final class WordRule {
         return first == last || first == dueum(last);
     }
 
-    // 안내 문구용: "량(양)" 또는 바뀌지 않으면 "자"
+    // 안내 문구에 쓸 글자 (예: "량(양)")
     public static String startLetters(char last) {
         char d = dueum(last);
         return d == last ? String.valueOf(last) : last + "(" + d + ")";

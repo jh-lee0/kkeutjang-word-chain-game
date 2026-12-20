@@ -17,16 +17,13 @@ import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
-/**
- * 첫 화면. 닉네임과 서버 주소를 입력받아 접속하고, 서버가 닉네임을 받아 주면(WELCOME) 메인 화면으로 넘어간다.
- * 이미 접속 중인 닉네임이면 서버가 거절(JOIN_FAIL)하므로 이 화면에 남아 다른 닉네임을 넣게 한다.
- */
+// 첫 화면 (닉네임과 서버 주소를 넣고 접속)
 public class LoginFrame extends JFrame implements ServerConnection.MessageListener {
     private final JTextField txtUserName = Theme.textField();
     private final JTextField txtIpAddress = Theme.textField();
     private final JTextField txtPortNumber = Theme.textField();
     private final JButton btnConnect = Theme.button("접속하기", Theme.PRIMARY);
-    private ServerConnection connection; // 서버의 답을 기다리는 연결 (답이 오기 전에는 화면을 넘기지 않는다)
+    private ServerConnection connection; // 서버 연결 (서버가 받아 주기 전까지는 화면을 안 넘김)
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
@@ -51,14 +48,14 @@ public class LoginFrame extends JFrame implements ServerConnection.MessageListen
         root.add(btnConnect, BorderLayout.SOUTH);
 
         btnConnect.addActionListener(e -> connect());
-        Music.play(MusicTracks.menu()); // 메뉴 곡은 로그인 창부터 방 대기실까지 이어서 나온다
-        Thread preload = new Thread(MusicTracks::game); // 게임 곡은 미리 만들어 두어 게임 시작 때 멈칫하지 않게
+        Music.play(MusicTracks.menu()); // 메뉴 곡은 로그인 화면부터 방 대기실까지 이어서 나옴
+        Thread preload = new Thread(MusicTracks::game); // 게임 시작 때 멈칫하지 않게 게임 곡을 미리 만들어 둠
         preload.setDaemon(true);
         preload.start();
-        txtUserName.addActionListener(e -> btnConnect.doClick()); // Enter도 버튼을 누른 것처럼 (눌림 모양 + 소리)
+        txtUserName.addActionListener(e -> btnConnect.doClick()); // Enter를 눌러도 접속
     }
 
-    // 폭탄 그림 + 게임 이름
+    // 폭탄 그림과 게임 이름
     private JPanel buildHeader() {
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
@@ -113,9 +110,9 @@ public class LoginFrame extends JFrame implements ServerConnection.MessageListen
 
         try {
             connection = new ServerConnection(txtIpAddress.getText().trim(), port);
-            connection.setListener(this);   // 수신 시작 전에 메시지를 받을 화면을 먼저 정한다
+            connection.setListener(this);   // 메시지 받기 시작하기 전에 받을 화면부터 정함
             connection.start(username, CharacterDialog.saved());
-            btnConnect.setEnabled(false);   // 서버의 답을 기다리는 동안 두 번 접속하지 않게
+            btnConnect.setEnabled(false);   // 답을 기다리는 동안 버튼을 또 못 누르게 함
         } catch (IOException e) {
             Theme.message(this, "접속 실패", "서버에 접속할 수 없습니다.\n" + e.getMessage(), true);
         }
@@ -125,7 +122,7 @@ public class LoginFrame extends JFrame implements ServerConnection.MessageListen
     public void onMessage(String cmd, String body) {
         switch (cmd) {
             case Protocol.WELCOME -> {
-                MainFrame main = new MainFrame(connection, body); // body: 서버가 확정한 닉네임
+                MainFrame main = new MainFrame(connection, body); // 서버가 확정한 닉네임
                 connection.setListener(main);
                 Theme.placeLike(main, this);
                 main.setVisible(true);

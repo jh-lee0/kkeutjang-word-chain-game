@@ -25,12 +25,9 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.Timer;
 
-/**
- * 게임 방 화면. 가운데는 게임판(GameBoard), 아래는 단어 입력과 아이템, 오른쪽은 채팅.
- * 서버 메시지는 ServerConnection이 EDT에서 onMessage로 넘겨 주므로 여기서 바로 화면을 바꿔도 안전하다.
- */
+// 게임 방 화면 (게임판, 단어 입력, 아이템, 채팅)
 public class GameClient extends JFrame implements ServerConnection.MessageListener {
-    private static final int CHAIN_LENGTH = 4; // 화면에 보여 줄 최근 단어 수
+    private static final int CHAIN_LENGTH = 4; // 최근 단어 표시 개수
     private static final String[] ITEM_TYPES = {Protocol.ITEM_HEAL, Protocol.ITEM_HINT, Protocol.ITEM_HALVE};
 
     private final ServerConnection connection;
@@ -39,15 +36,15 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     private final int turnTimeLimit;
     private final int startHp;
 
-    // 게임 상태 (서버 메시지로만 바뀐다)
+    // 게임 상태 (서버 메시지를 받을 때만 바뀜)
     private final List<String> players = new ArrayList<>();      // 방 참가자 (0번이 방장)
-    private final Map<String, Integer> hpMap = new HashMap<>();   // 이름 → 체력
-    private final Map<String, Integer> characterMap = new HashMap<>(); // 이름 → 고른 캐릭터 번호
-    private final Set<String> readySet = new HashSet<>();           // [준비]를 누른 참가자
-    private final List<String> wordChain = new ArrayList<>();     // 이번 판에 이어진 단어
+    private final Map<String, Integer> hpMap = new HashMap<>();   // 이름별 체력
+    private final Map<String, Integer> characterMap = new HashMap<>(); // 이름별 캐릭터 번호
+    private final Set<String> readySet = new HashSet<>();           // 준비한 참가자
+    private final List<String> wordChain = new ArrayList<>();     // 이번 판에 나온 단어
     private String currentTurn = "";
     private boolean gameRunning = false;
-    private boolean showingResult = false; // 게임이 끝난 뒤 다음 판 준비 전까지 "게임 종료" 표시를 유지
+    private boolean showingResult = false; // 게임이 끝나고 결과를 보여 주는 중인지
     private String myItem = Protocol.ITEM_HEAL;
     private boolean itemUsed = false;
 
@@ -56,7 +53,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
     private final JLabel lblChain = Theme.label(" ", Theme.BODY_BOLD, Theme.TEXT);
     private final JTextField txtWord = Theme.textField();
     private final JButton btnSubmit = Theme.button("제출", Theme.PRIMARY);
-    private final Theme.RoundButton btnStart = Theme.button("게임 시작", Theme.SUCCESS); // 참가자에게는 [준비] 버튼
+    private final Theme.RoundButton btnStart = Theme.button("게임 시작", Theme.SUCCESS); // 방장이 아닌 사람에게 보이는 [준비] 버튼
     private final Theme.RoundButton[] itemButtons = new Theme.RoundButton[ITEM_TYPES.length];
     private final JLabel lblItemInfo = Theme.label(" ", Theme.BODY, Theme.TEXT_MUTED);
     private final JLabel lblItemDesc = Theme.label(" ", Theme.BODY, Theme.ACCENT);   // 아이템 효과 설명
@@ -75,13 +72,13 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
 
         setTitle("끝장 - " + roomTitle + " (" + username + ")");
         setSize(1120, 760);
-        setMinimumSize(new Dimension(760, 600)); // 화면을 반으로 나눠 두 창을 나란히 띄울 수 있게
+        setMinimumSize(new Dimension(760, 600)); // 화면 반 크기까지 줄여서 두 창을 나란히 띄울 수 있게
         setLocationRelativeTo(null);
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                connection.send(Protocol.LEAVE_ROOM); // 창 닫기 = 방 나가기 → 로비로 돌아감
+                connection.send(Protocol.LEAVE_ROOM); // 창을 닫으면 방에서 나가고 로비로 돌아감
             }
         });
 
@@ -89,7 +86,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         root.setBorder(BorderFactory.createEmptyBorder(14, 18, 14, 18));
         setContentPane(root);
 
-        // 위: 게임판 / 아래: 왼쪽 채팅, 오른쪽 단어 입력과 아이템
+        // 위: 게임판 / 아래: 채팅, 단어 입력, 아이템
         JPanel bottom = new JPanel(new BorderLayout(12, 0));
         bottom.setOpaque(false);
         bottom.setPreferredSize(new Dimension(0, 214));
@@ -122,7 +119,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
 
         Theme.RoundButton btnSound = Theme.button(soundText(), Theme.NEUTRAL);
         btnSound.setPreferredSize(new Dimension(96, 36));
-        // 게임 중 빠르게 끄고 켜는 버튼: 효과음과 배경음을 함께 바꾼다 (따로 조절은 메인 화면의 설정에서)
+        // 효과음과 배경음을 같이 끄고 켜는 버튼
         btnSound.addActionListener(e -> {
             boolean on = !soundOn();
             Sound.setEnabled(on);
@@ -149,7 +146,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         return soundOn() ? "소리 켬" : "소리 끔";
     }
 
-    // 게임판 아래: 이어진 단어, 단어 입력, 아이템
+    // 게임판 아래 (이어진 단어, 단어 입력, 아이템)
     private JPanel buildControls() {
         JPanel controls = Theme.card();
         controls.setLayout(new BorderLayout(0, 8));
@@ -191,7 +188,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             b.setToolTipText(Items.description(type));
             b.setPreferredSize(new Dimension(138, 40));
             b.addActionListener(e -> onItemButton(type));
-            // 마우스를 올린 아이템의 설명을 미리 보여 주고, 내리면 내 아이템 설명으로 돌아간다
+            // 아이템에 마우스를 올리면 그 아이템 설명을 미리 보여 줌
             b.addMouseListener(new java.awt.event.MouseAdapter() {
                 @Override
                 public void mouseEntered(java.awt.event.MouseEvent e) {
@@ -216,8 +213,8 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         controls.add(itemRow, BorderLayout.CENTER);
 
         btnSubmit.addActionListener(e -> submitWord());
-        txtWord.addActionListener(e -> btnSubmit.doClick()); // Enter도 제출 버튼을 누른 것처럼
-        // 방장에게는 [게임 시작], 다른 참가자에게는 [준비] / [준비 취소]
+        txtWord.addActionListener(e -> btnSubmit.doClick()); // Enter를 눌러도 제출
+        // 방장에게는 [게임 시작], 다른 사람에게는 [준비] 버튼
         btnStart.addActionListener(e -> connection.send(isOwner() ? Protocol.START : Protocol.READY));
         return controls;
     }
@@ -259,7 +256,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         txtChat.setText("");
     }
 
-    // 게임 전에는 아이템 고르기, 게임 중에는 고른 아이템 사용
+    // 게임 전: 아이템 고르기 / 게임 중: 아이템 사용
     private void onItemButton(String type) {
         if (gameRunning) {
             connection.send(Protocol.ITEM_USE);
@@ -291,14 +288,14 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             }
             case Protocol.HINT -> {
                 setStatus("탐지기 결과: '" + body + "' (으)로 이어 갈 수 있습니다", Theme.INFO);
-                board.setHint(body); // 내 차례가 끝날 때까지 게임판에 크게 보여 준다
+                board.setHint(body); // 내 차례가 끝날 때까지 게임판에 크게 보여 줌
             }
             case Protocol.ROOM_LEFT -> {
-                Music.play(MusicTracks.menu()); // 게임 도중에 나와도 메뉴 곡으로
-                lobby.returnToLobby(this); // 닫기 전에 이 창 자리를 넘겨준다
+                Music.play(MusicTracks.menu()); // 게임 중에 나가도 메뉴 곡으로
+                lobby.returnToLobby(this); // 지금 창 위치를 로비 창에 넘겨줌
                 dispose();
             }
-            default -> { } // ROOM_LIST 등 로비용 메시지는 무시
+            default -> { } // 방 목록 같은 로비용 메시지는 여기서 안 씀
         }
     }
 
@@ -308,15 +305,15 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         lobby.exitApp();
     }
 
-    // 채팅은 채팅창에 쌓고, 참가자가 한 말이면 그 사람 자리 위에 말풍선도 띄운다 ("이름: 내용")
+    // 채팅 처리 (참가자가 한 말이면 머리 위에 말풍선도 띄움)
     private void onChat(String body) {
         appendLog(body);
-        if (body.startsWith("[입장]")) Sound.join();       // 누가 들어오면 띵동 (방을 만든 사람도 들을 수 있음)
+        if (body.startsWith("[입장]")) Sound.join();       // 누가 들어오면 띵동
         else if (body.startsWith("[퇴장]")) Sound.leave();
         String speaker = null;
         for (String name : players) {
             if (body.startsWith(name + ": ") && (speaker == null || name.length() > speaker.length())) {
-                speaker = name; // 이름이 다른 이름의 앞부분과 겹칠 때는 더 긴 이름을 고른다
+                speaker = name; // 이름 앞부분이 겹치는 사람이 있으면 더 긴 이름으로 찾음
             }
         }
         if (speaker != null) {
@@ -324,7 +321,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         }
     }
 
-    // PLAYERS|이름1,이름2,...|캐릭터1,캐릭터2,...|준비1,준비2,...  (세 목록은 같은 순서, 준비는 1/0)
+    // 참가자 명단 처리 (이름, 캐릭터, 준비 여부)
     private void onPlayers(String body) {
         String[] f = body.split("\\|");
         String[] names = f[0].split(",");
@@ -340,14 +337,14 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             try {
                 characterMap.put(names[i], Integer.parseInt(chars[i]));
             } catch (ArrayIndexOutOfBoundsException | NumberFormatException e) {
-                characterMap.put(names[i], i % Protocol.CHARACTER_COUNT); // 없으면 자리 순서대로
+                characterMap.put(names[i], i % Protocol.CHARACTER_COUNT); // 캐릭터 번호가 없으면 자리 순서대로
             }
         }
         hpMap.keySet().retainAll(players);
         for (String name : players) {
             hpMap.putIfAbsent(name, startHp);
         }
-        // 게임 종료 직후 서버가 명단을 다시 보내도, 아무도 준비하지 않았으면 결과 표시를 덮어쓰지 않는다
+        // 게임이 끝나고 바로 명단이 와도 아무도 준비 안 했으면 "게임 종료" 표시를 그대로 둠
         if (!gameRunning && !(showingResult && readySet.isEmpty())) {
             showingResult = false;
             showWaitingHeader();
@@ -356,7 +353,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         updateControls();
     }
 
-    // HP|이름|체력. 게임 중에 줄면 폭발 표시 (늘어나는 건 해체 키트뿐이라 아이템 사용 때 "체력 +1"로 보여 준다)
+    // 체력 처리 (게임 중에 체력이 줄면 폭발 그림)
     private void onHp(String body) {
         String[] f = body.split("\\|");
         if (f.length < 2) return;
@@ -374,11 +371,11 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         updateControls();
     }
 
-    // TURN|이름
+    // 차례 처리
     private void onTurn(String name) {
         boolean firstTurn = !gameRunning;
         if (firstTurn) {
-            // 게임 시작 후 첫 턴: 이전 판 기록을 지운다
+            // 게임 시작 후 첫 턴이면 이전 판 기록을 지움
             gameRunning = true;
             showingResult = false;
             itemUsed = false;
@@ -388,7 +385,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         }
         currentTurn = name;
         setStatus(" ", Theme.DANGER);
-        board.setHint(null); // 탐지기 결과는 그 차례에만 쓸 수 있다
+        board.setHint(null); // 탐지기 결과는 그 차례에만 쓸 수 있음
         boolean myTurn = name.equals(username);
         String rule = nextLetterRule();
         String lastWord = wordChain.isEmpty() ? "첫 단어" : wordChain.get(wordChain.size() - 1);
@@ -398,7 +395,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         board.setTime(turnTimeLimit);
         refreshBoard();
         updateControls();
-        // 시작 신호 또는 폭탄 던지는 소리, 내 차례면 폭탄을 받은 뒤 경보
+        // 폭탄 던지는 소리 (내 차례면 경보음도)
         if (firstTurn) Sound.gameStart();
         else Sound.throwBomb();
         if (myTurn) {
@@ -407,14 +404,14 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         }
     }
 
-    // TIME|남은초. 3초부터 째깍 소리
+    // 남은 시간 처리 (3초부터 째깍 소리)
     private void onTime(String body) {
         int sec = Integer.parseInt(body);
         board.setTime(sec);
         if (gameRunning && sec <= 3) Sound.tick(sec == 1);
     }
 
-    // RESULT|OK|이름|단어  또는  RESULT|FAIL|이유
+    // 단어 판정 결과 처리 (OK / FAIL)
     private void onResult(String body) {
         String[] f = body.split("\\|", 3);
         if (f[0].equals("OK") && f.length >= 3) {
@@ -429,7 +426,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         }
     }
 
-    // GAME_OVER|승자
+    // 게임 종료 처리 (다음 판 준비 전까지 결과 표시 유지)
     private void onGameOver(String winner) {
         gameRunning = false;
         showingResult = true;
@@ -439,7 +436,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         board.setHeader("게임 종료", false,
                 winner.equals(username) ? "축하합니다! 최후의 1인입니다" : "최후의 승자: " + winner, Theme.ACCENT);
         Sound.win();
-        // 승리 소리가 묻히지 않게 배경음을 잠깐 멈췄다가 메뉴 곡으로 돌아간다
+        // 승리 소리가 묻히지 않게 배경음을 잠깐 멈췄다가 메뉴 곡으로
         Music.play(null);
         Timer back = new Timer(3000, e -> {
             if (!gameRunning) Music.play(MusicTracks.menu());
@@ -450,12 +447,12 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         updateControls();
     }
 
-    // ITEM_USED|이름|종류
+    // 누가 아이템을 썼을 때 처리
     private void onItemUsed(String body) {
         String[] f = body.split("\\|");
         if (f.length < 2) return;
         if (f[0].equals(username)) itemUsed = true;
-        // 머리 위에는 아이템 이름 대신 효과를 띄운다 (누가 무엇을 썼는지는 채팅창에 남는다)
+        // 머리 위에는 아이템 이름 대신 효과를 띄움
         switch (f[1]) {
             case Protocol.ITEM_HEAL -> board.popup(f[0], "체력 +1", Theme.SUCCESS);
             case Protocol.ITEM_HINT -> board.popup(f[0], "단어 탐지!", Theme.INFO);
@@ -475,7 +472,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         return !players.isEmpty() && players.get(0).equals(username);
     }
 
-    // 방장을 뺀 참가자가 모두 준비했는지
+    // 방장 말고 다른 사람이 모두 준비했는지
     private boolean allReady() {
         return readySet.containsAll(players.subList(Math.min(1, players.size()), players.size()));
     }
@@ -508,7 +505,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         board.setState(currentTurn, gameRunning);
     }
 
-    // 내 차례일 때만 단어 입력, 방장이고 대기 중일 때만 시작 버튼, 아이템은 상태에 따라
+    // 내 차례일 때만 단어 입력, 대기 중인 방장만 시작 버튼
     private void updateControls() {
         boolean myTurn = gameRunning && currentTurn.equals(username);
         txtWord.setEnabled(myTurn);
@@ -531,7 +528,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
             Theme.RoundButton b = itemButtons[i];
             b.setColor(selected ? Theme.PRIMARY : Theme.NEUTRAL);
             b.setOutline(selected && !(gameRunning && itemUsed) ? Theme.ACCENT : null);
-            b.setEnabled(gameRunning ? selected && !itemUsed && alive : !amReady); // 준비한 뒤에는 아이템을 바꿀 수 없다
+            b.setEnabled(gameRunning ? selected && !itemUsed && alive : !amReady); // 준비를 누른 뒤에는 아이템을 못 바꿈
         }
 
         if (!gameRunning && amReady) lblItemInfo.setText("준비 완료. 아이템을 바꾸려면 [준비 취소]를 누르세요");
@@ -541,7 +538,7 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         showItemDescription(myItem);
     }
 
-    // "심지 자르기: 상대의 남은 시간을 ..." 형태로 아이템 효과를 보여 준다
+    // 아이템 효과 설명 보여 주기
     private void showItemDescription(String type) {
         lblItemDesc.setText(Items.name(type) + ": " + Items.description(type));
     }
@@ -551,14 +548,14 @@ public class GameClient extends JFrame implements ServerConnection.MessageListen
         lblStatus.setForeground(color);
     }
 
-    // 다음 사람이 지켜야 할 규칙: 첫 단어면 자유, 아니면 마지막 단어의 끝 글자로 시작
+    // 다음 사람이 무슨 글자로 시작해야 하는지 안내
     private String nextLetterRule() {
         if (wordChain.isEmpty()) return "아무 단어로 시작하세요";
         String last = wordChain.get(wordChain.size() - 1);
         return "'" + common.WordRule.startLetters(last.charAt(last.length() - 1)) + "'(으)로 시작하는 단어";
     }
 
-    // 최근 단어 몇 개만 "사과 → 과자 → 자동차" 형태로
+    // 최근 단어 몇 개만 "사과 → 과자 → 자동차" 식으로 보여 줌
     private String formatChain() {
         int from = Math.max(0, wordChain.size() - CHAIN_LENGTH);
         String prefix = from > 0 ? "… → " : "";

@@ -15,10 +15,7 @@ import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.KeyStroke;
 
-/**
- * 메인 화면의 메뉴 창(랭킹, 게임 방법, 설정)이 같이 쓰는 도트 모양 창.
- * 위에 제목, 가운데 내용 카드(body), 아래 [닫기] 버튼. Esc로도 닫힌다.
- */
+// 랭킹, 게임 방법, 설정 창이 같이 쓰는 창 틀 (제목, 내용, [닫기])
 public class PixelDialog extends JDialog {
     protected final JPanel body = Theme.card();
 

@@ -10,12 +10,7 @@ import java.net.Socket;
 
 import javax.swing.SwingUtilities;
 
-/**
- * 서버와의 소켓 연결 하나. 로비와 게임 화면이 이 연결을 같이 쓴다.
- *
- * 수신 스레드가 서버 메시지를 받아, 지금 화면(listener)에게 넘긴다.
- * Swing 화면은 이벤트 디스패치 스레드(EDT)에서만 바꿔야 하므로 SwingUtilities.invokeLater로 넘긴다.
- */
+// 서버와 연결된 소켓 하나 (로비와 게임 화면이 같이 씀)
 public class ServerConnection {
 
     // 서버 메시지를 받는 화면이 구현하는 인터페이스
@@ -30,7 +25,7 @@ public class ServerConnection {
     private volatile MessageListener listener;
     private volatile boolean closing = false;
 
-    // 접속을 기다리는 최대 시간. 없는 IP를 넣어도 로그인 창이 오래 멈추지 않게 한다
+    // 접속을 기다리는 최대 시간 (없는 IP를 넣어도 오래 안 멈추게)
     private static final int CONNECT_TIMEOUT_MS = 3000;
 
     public ServerConnection(String ip, int port) throws IOException {
@@ -40,12 +35,12 @@ public class ServerConnection {
         dos = new DataOutputStream(socket.getOutputStream());
     }
 
-    // 화면이 바뀔 때마다 메시지를 받을 화면을 바꿔 끼운다
+    // 화면이 바뀔 때마다 메시지 받을 화면도 바꿔 끼움
     public void setListener(MessageListener listener) {
         this.listener = listener;
     }
 
-    // 닉네임과 캐릭터를 보내고 수신 스레드를 시작한다 (첫 화면의 listener를 정한 뒤에 부른다)
+    // 닉네임을 보내고 메시지 받는 스레드 시작
     public void start(String username, int character) {
         send(Protocol.JOIN, username, String.valueOf(character));
         Thread reader = new Thread(this::receiveLoop);
@@ -60,7 +55,7 @@ public class ServerConnection {
                 String[] parts = msg.split("\\|", 2);
                 String cmd = parts[0];
                 String body = parts.length > 1 ? parts[1] : "";
-                // 메시지를 꺼내는 시점의 화면에 전달 (ROOM_JOINED 직후 화면이 바뀌어도 순서대로 맞는 화면에 감)
+                // Swing 화면은 화면 스레드(EDT)에서만 바꿔야 해서 invokeLater로 넘김
                 SwingUtilities.invokeLater(() -> {
                     MessageListener l = listener;
                     if (l != null) l.onMessage(cmd, body);
@@ -76,7 +71,7 @@ public class ServerConnection {
         }
     }
 
-    // 명령과 값들을 | 로 이어 보낸다. 예: send("CREATE_ROOM", "방제목", "15", "3", "4")
+    // 명령과 값들을 | 로 이어서 보냄 (예: send("CREATE_ROOM", "방제목", "15", "3", "4"))
     public synchronized void send(String cmd, String... fields) {
         try {
             dos.writeUTF(Protocol.make(cmd, (Object[]) fields));

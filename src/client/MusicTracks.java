@@ -2,16 +2,8 @@ package client;
 
 import java.util.Random;
 
-/**
- * 배경음 두 곡을 코드로 만든다. 음악 파일 없이, 악보(코드 진행, 베이스, 반주, 멜로디)를 소리 파형으로 바꾼다.
- *   메뉴 곡: 로그인 ~ 메인 ~ 로비 ~ 방 대기실에서 이어서 나온다 (밝고 통통 튀는 느낌)
- *   게임 곡: 게임이 진행되는 동안 나온다 (같은 밝기에 더 빠르게 몰아치는 느낌)
- *
- * 악보 적는 법: 한 마디를 8칸(8분음표)으로 나누고 칸마다 한 글자를 쓴다.
- *   "-" 앞 음을 늘인다, "." 쉰다, "C" 그 마디 화음을 한꺼번에, 숫자 1 3 5 8 은 그 마디 화음의 몇 번째 음인지,
- *   E5, F#5 같은 음 이름은 멜로디. 북은 k(큰북) s(작은북) h(하이햇).
- * 만든 곡은 한 번만 계산해 두고 다시 쓴다.
- */
+// 배경음 두 곡(메뉴 곡, 게임 곡)을 음악 파일 없이 악보를 소리로 바꿔서 만듦
+// 악보는 한 마디를 8칸으로 나눠 적음 ("-" 늘임, "." 쉼, "C" 화음, 1 3 5 8 화음의 몇 번째 음, E5 같은 음 이름은 멜로디, k s h 는 북)
 public final class MusicTracks {
     private static final int RATE = 22050;   // Music의 AudioFormat과 같은 값
     private static byte[] menu;
@@ -31,15 +23,15 @@ public final class MusicTracks {
 
     // ===== 곡 =====
 
-    /** 한 곡의 악보와 악기 설정 */
+    // 한 곡의 악보와 악기 설정
     private static class Song {
         double stepSec;                      // 한 칸(8분음표) 길이
         String[] chords;                     // 마디마다 화음
-        String bass, comp, arp, drums;       // 매 마디 되풀이하는 패턴 (없으면 null)
+        String bass, comp, arp, drums;       // 마디마다 반복하는 패턴 (없으면 null)
         String[] melody;                     // 마디마다 멜로디
         String compInst = "ep", arpInst = "marimba", melInst = "bell";
         double bassVol = 0.6, compVol = 0.14, arpVol = 0.14, drumVol = 0.3, melVol = 0.42;
-        double cutoff = 3000;                // 이보다 높은 소리는 깎는다 (네모파의 따가운 고음을 부드럽게)
+        double cutoff = 3000;                // 이보다 높은 소리는 깎음
         double echo = 0.25;                  // 메아리 크기
     }
 
@@ -47,7 +39,7 @@ public final class MusicTracks {
         return 60.0 / bpm / 2;
     }
 
-    // 메뉴 곡: C장조 120 BPM, 벨 소리 멜로디와 통통 튀는 베이스
+    // 메뉴 곡: C장조 120 BPM
     private static Song menuSong() {
         Song s = new Song();
         s.stepSec = step(120);
@@ -63,7 +55,7 @@ public final class MusicTracks {
         return s;
     }
 
-    // 게임 곡: B단조 152 BPM, 8분음표로 달리는 베이스와 마림바, 플루트 멜로디
+    // 게임 곡: B단조 152 BPM
     private static Song gameSong() {
         Song s = new Song();
         s.stepSec = step(152);
@@ -81,13 +73,13 @@ public final class MusicTracks {
 
     // ===== 악보 → 소리 =====
 
-    private static double[] buf;                       // 계산 중인 소리 (-1 ~ 1 근처의 실수)
-    private static final Random noise = new Random(7); // 북 소리용 잡음 (항상 같은 소리가 나게 씨앗 고정)
+    private static double[] buf;                       // 계산 중인 소리
+    private static final Random noise = new Random(7); // 북 소리용 잡음 (씨앗 고정)
 
     private static byte[] render(Song g) {
         int bars = g.chords.length;
         int loopLen = (int) (bars * 8 * g.stepSec * RATE);
-        buf = new double[loopLen + RATE];               // 끝 음의 여운이 넘칠 자리 1초를 더 둔다
+        buf = new double[loopLen + RATE];               // 마지막 음 여운이 들어갈 자리 1초 추가
 
         for (int b = 0; b < bars; b++) {
             int[] chord = chord(g.chords[b]);
@@ -105,17 +97,16 @@ public final class MusicTracks {
             }
         }
 
-        // 메아리: 한 칸 반 늦게 작게 한 번 더
+        // 메아리 (조금 늦게 작게 한 번 더)
         int delay = (int) (g.stepSec * 1.5 * RATE);
         double[] dry = buf.clone();
         for (int i = delay; i < buf.length; i++) buf[i] += dry[i - delay] * g.echo;
 
-        // 반복 재생할 때 이음새가 끊기지 않게, 끝을 넘친 여운을 곡 앞부분에 겹친다
+        // 반복 재생할 때 끊기지 않게 끝의 여운을 곡 앞에 겹침
         double[] loop = new double[loopLen];
         for (int i = 0; i < buf.length; i++) loop[i % loopLen] += buf[i];
 
-        // 높은 소리 깎기 (2단 저역 통과 필터).
-        // 한 바퀴를 먼저 돌려 필터를 곡 끝 상태로 맞춘 뒤 두 번째 바퀴 결과를 쓴다. 그래야 곡 끝과 처음이 매끄럽게 이어진다
+        // 높은 소리 깎기
         double a = 1 - Math.exp(-2 * Math.PI * g.cutoff / RATE), y1 = 0, y2 = 0;
         for (int pass = 0; pass < 2; pass++) {
             for (int i = 0; i < loopLen; i++) {
@@ -125,20 +116,20 @@ public final class MusicTracks {
             }
         }
 
-        // 가장 큰 소리에 맞춰 16비트 소리 데이터로 바꾼다 (효과음보다 작게 0.4배)
+        // 16비트 소리 데이터로 바꿈 (효과음보다 작게)
         double peak = 1e-9;
         for (double v : loop) peak = Math.max(peak, Math.abs(v));
         byte[] out = new byte[loopLen * 2];
         for (int i = 0; i < loopLen; i++) {
             int v = (int) (loop[i] / peak * 0.4 * 32767);
-            out[2 * i] = (byte) v;            // 리틀 엔디언: 낮은 바이트 먼저
+            out[2 * i] = (byte) v;            // 리틀 엔디언이라 낮은 바이트 먼저
             out[2 * i + 1] = (byte) (v >> 8);
         }
         buf = null;
         return out;
     }
 
-    // 한 마디 패턴을 그 마디 화음으로 연주한다
+    // 반주 패턴을 그 마디 화음으로 연주
     private static void pattern(Song g, String pat, int bar, int[] chord, String inst, int octave, double vol) {
         if (pat == null) return;
         String[] t = tokens(pat);
@@ -153,7 +144,7 @@ public final class MusicTracks {
         }
     }
 
-    // i번째 칸부터 "-"가 이어지는 만큼이 음 길이(칸 수)
+    // 뒤에 "-"가 이어지는 만큼 음을 길게
     private static int holdLength(String[] t, int i) {
         int len = 1;
         while (i + len < t.length && t[i + len].equals("-")) len++;
@@ -168,7 +159,7 @@ public final class MusicTracks {
         return s.trim().split("\\s+");
     }
 
-    // "Am" → 화음을 이루는 음들 (C=0 기준 반음 수). 장3화음, m(단3화음)만 쓴다
+    // 화음 이름("Am" 등)을 음 번호들로 바꿈
     private static int[] chord(String name) {
         int root = "C D EF G A B".indexOf(name.charAt(0));
         int i = 1;
@@ -177,7 +168,7 @@ public final class MusicTracks {
         return new int[]{root, root + (minor ? 3 : 4), root + 7};
     }
 
-    // 패턴의 숫자(1, 3, 5, 8)를 실제 음 번호로
+    // 패턴 숫자(1 3 5 8)를 실제 음 번호로 바꿈
     private static int degree(int[] chord, String tok, int octave) {
         int v = switch (tok) {
             case "3" -> chord[1];
@@ -188,7 +179,7 @@ public final class MusicTracks {
         return 12 * (octave + 1) + v;
     }
 
-    // "F#5" → 음 번호 (가운데 도 C4 = 60)
+    // 음 이름("F#5" 등)을 음 번호로 바꿈 (가운데 도 C4 = 60)
     private static int midi(String name) {
         int s = "C D EF G A B".indexOf(name.charAt(0));
         int i = 1;
@@ -198,7 +189,7 @@ public final class MusicTracks {
 
     // ===== 악기 =====
 
-    // 음 하나를 buf에 더한다. 파형(악기 소리) x 음량 변화(엔벨로프)
+    // 음 하나를 buf에 더함
     private static void note(double startSec, double dur, int midi, String inst, double vol) {
         double freq = 440 * Math.pow(2, (midi - 69) / 12.0);
         int s0 = (int) (startSec * RATE), n = (int) ((dur + release(inst)) * RATE);
@@ -212,7 +203,7 @@ public final class MusicTracks {
             phase += f / RATE;
             double p = phase % 1;
             double tri = p < 0.5 ? 4 * p - 1 : 3 - 4 * p;   // 삼각파
-            tri = Math.round(tri * 7.5) / 7.5;              // 16단계로 끊어 옛날 게임기 소리처럼
+            tri = Math.round(tri * 7.5) / 7.5;              // 16단계로 끊어서 옛날 게임기 소리처럼
             double x = switch (inst) {
                 case "bell" -> tri * 0.8 + 0.25 * Math.sin(4 * Math.PI * phase) * Math.exp(-6 * t);
                 case "ep" -> tri * 0.7 + 0.3 * (p < 0.125 ? 1 : -1);
@@ -223,7 +214,7 @@ public final class MusicTracks {
         }
     }
 
-    // 음을 뗀 뒤 소리가 사라지는 시간
+    // 음을 뗀 뒤 사라지는 시간
     private static double release(String inst) {
         return switch (inst) {
             case "bell", "ep" -> 0.4;
@@ -232,7 +223,7 @@ public final class MusicTracks {
         };
     }
 
-    // 시간에 따른 음량: 시작(어택) → 악기별로 줄어듦 → 뗀 뒤 사라짐
+    // 시간에 따라 음량이 커졌다가 줄어듦
     private static double envelope(String inst, double t, double dur) {
         double attack = Math.min(1, t / (inst.equals("flute") ? 0.02 : 0.004));
         double body = switch (inst) {
@@ -246,7 +237,7 @@ public final class MusicTracks {
         return attack * body * rel;
     }
 
-    // 북 소리. 큰북은 음이 빠르게 내려가는 삼각파, 작은북과 하이햇은 잡음
+    // 북 소리
     private static void drum(double startSec, char kind, double vol) {
         int s0 = (int) (startSec * RATE);
         switch (kind) {
@@ -266,7 +257,7 @@ public final class MusicTracks {
         }
     }
 
-    // period 칸마다 +1/-1을 무작위로 바꾸는 잡음. period가 클수록 낮고 두꺼운 소리
+    // 잡음 (period가 클수록 낮고 두꺼운 소리)
     private static void noiseHit(int s0, double dur, int period, double decay, double vol) {
         double hold = 0;
         for (int i = 0; i < RATE * dur && s0 + i < buf.length; i++) {
@@ -275,7 +266,7 @@ public final class MusicTracks {
         }
     }
 
-    // 음량을 16단계로 끊는다 (옛날 게임기 느낌)
+    // 음량을 16단계로 끊음 (옛날 게임기 느낌)
     private static double steps16(double v) {
         return Math.round(v * 15) / 15.0;
     }
